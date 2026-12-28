@@ -165,7 +165,7 @@ export const nachholbar = (z: Zustand, inhalte: Inhalte): Thema[] =>
 /** Warum eine Antwort nicht als Nachricht geht, sonst null. */
 export function gesperrtAlsNachricht(z: Zustand, a: Antwort): string | null {
   if (a.presse) return a.presse === 'nur_ohne' ? 'Das schreibt man nicht, das sagt man' : 'Das wirkt nur vor der Kamera';
-  if (a.beschluss && !a.echt) return 'Das beschließt man am Tisch, nicht am Handy';
+  if (a.beschluss && !a.echt) return 'Das beschließt man im Termin, nicht am Handy';
   if (a.weiter) return 'Darüber muss man länger reden, das geht nur im Termin';
   return gesperrt(z, a);
 }

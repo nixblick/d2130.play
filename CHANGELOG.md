@@ -1,6 +1,26 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- Regel: Gezeigt wird nur noch auf der öffentlichen Seite, jede fertige Änderung geht ohne Rückfrage online
+- Entschieden: Der Adenauer-Bus kommt schon 2011, als Gast aus der Zukunft
+- Konzept und Bild für den Adenauer-Bus, mit echten Vorlagen und Quellen (`docs/adenauer-bus.md`)
+- Entschieden: Kohlekraftwerke kommen mit auf die CO₂-Karte, das Modell dafür ist fertig
+- Die neue Karte ist im Spiel, der Tisch ist weg (Baustein `landkarte`, abschaltbar): flächentreu, mit Nachbarländern und Meer, Deutschland so groß, wie Fenster und Leisten es zulassen
+- Man merkt, dass Zeit vergeht: eine laufende Uhr mit Datum, eine Tagesleiste mit Sonne und Mond statt des Plans, Raffer zwischen den Terminen, Lichter am Abend, Datumswechsel in der Nacht. Klick oder Taste überspringt den Raffer. An stillen Tagen ohne Zeitraffer der Wolken und ohne großes Datum. Regeln und Spielstände sind unverändert
+- Karte zeigt: Züge und Flüge nur in der Landschaft, Pendler bei Arbeitslosigkeit, Parteifarben in Fahne und Fläche, Windräder nur bei Wind, Solarfelder nur bei Solar, Atom bei beiden. Auf der CO₂-Karte stehen alle drei und dazu die Kohlekraftwerke ab 500 MW, die im März 2011 liefen. Quellen stehen in der Legende
+- Der Adenauer-Bus fährt 2011 als Gast aus der Zukunft über die Landschaftskarte: Magdeburg, Hannover, Berlin, Stuttgart, auf den Autobahnen, im Dunkeln mit Scheinwerfern, festgesetzt mit Blaulicht (Baustein `adenauerbus`, Spielannahme). Im Testmonat ist er noch nicht unterwegs
+- Das Gespräch steht rechts, links bleibt der Ort zu sehen
+- Baden-Württemberg und Sachsen-Anhalt liegen beim Hinsehen frei neben Auswahl und Landeskarte, und die Zettel an den Fäden weichen einander aus
+- Die Karte reicht weiter, von Irland bis Weißrussland und von Göteborg bis Oberitalien, und hört nie mitten im Bild auf: Ziehen, Zoomen und jeder Blick bleiben im Gelände. Der Browserlauf prüft das in jedem Bild
+- Von nahem überstrahlen die Lichter der Städte den Morgen nicht mehr
+- Texte im Spiel reden nicht mehr vom Tisch, der Knopf am Morgen heißt „Auf geht’s“
+- Grafik ab Werk „hoch“. Ein früher gespeichertes „mittel“ war die alte Vorgabe und wird einmal zu „hoch“, danach gilt die eigene Wahl. Hinter Gesprächen zeichnet die Karte weniger Bilder, hinter Menü und Sendung nur, was sich ändert
+- Export nimmt `public/karte2` und die Modelle mit, die Musterseite bleibt hier
+- Der Browserlauf besteht auch auf „hoch“ mit Zeitraffer und sieht die neue Karte in allen drei Fenstergrößen an
+- Der Browserlauf prüft die Ebenen je Auswahl, den Maßstab in echten Kilometern, dass Deutschland frei liegt und kein Schild ein anderes berührt
+- Muster für die neue Karte ohne Tisch: flächentreu, mit Nachbarländern, Meer und einem Tag, der vergeht (`docs/design/karte-2`)
+- Alle zwölf Blender-Szenen als `.blend` mit Bewegung, dazu Reaktor und Solarfeld als Modell
+- Auftrag erweitert: das ganze Jahr 2011 mit Regierungsverantwortung
 - Karte ohne Verkleinerung nach hinten: Schleswig-Holstein hat denselben Maßstab wie Bayern. Der Blick auf ganz Deutschland ist etwas steiler (Baustein `gerade`)
 - Fähnchen in den Farben der Regierung, je Partei ein Streifen. Nach einer Wahl wechseln sie, in Berlin weht die Bundesregierung (Baustein `farbfahnen`)
 - Zwölf Bilder aus Blender zum Ansehen in `docs/design/blender`, nichts davon ist im Spiel

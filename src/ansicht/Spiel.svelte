@@ -6,6 +6,7 @@
   import Filter from './Filter.svelte';
   import Zettel from './Zettel.svelte';
   import Plan from './Plan.svelte';
+  import Tag from './Tag.svelte';
   import Dialog from './Dialog.svelte';
   import Sendung from './Sendung.svelte';
   import Morgen from './Morgen.svelte';
@@ -17,8 +18,10 @@
   import Einstellungen from './Einstellungen.svelte';
   import Testzettel from './Testzettel.svelte';
   const z = $derived(lager.z!);
-  const d = $derived(datum(z.tag));
+  const neu = $derived(lager.neueKarte);
+  const d = $derived(datum(neu ? lager.zeit.tag : z.tag));
   const uhr = $derived.by(() => {
+    if (neu) return lager.zeit.text;
     if (z.phase === 'ende') return '18:00';
     // Arbeit von 8 bis 17 Uhr, danach Feierabend
     const m = z.phase === 'planen' || z.phase === 'termin' ? 480 + 540 - z.rest : 1020 + (z.phase === 'abend' ? Math.max(0, 240 - z.abend) : 0);
@@ -62,16 +65,49 @@
   /** Im Termin zählt, wo er stattfindet, sonst, wohin man schaut */
   const imAmt = $derived(th ? th.gebiet === 'st' && !!amtText : !!lager.amtHier);
   const verdeckt = $derived(lager.menue || lager.testzettel || !!lager.akte || z.phase === 'ende' || (z.phase === 'planen' && lager.sendungAn));
-  $effect(() => lager.tisch?.halt(verdeckt));
+  $effect(() => {
+    lager.tisch?.halt(verdeckt && !lager.unterwegs);
+    lager.zeit.pause = verdeckt;
+  });
+  // Hinter einem Gespräch genügen weniger Bilder
+  $effect(() => lager.tisch?.bremse?.(!lager.schaut && (z.phase === 'termin' || z.phase === 'privat')));
+  /** Wo die Karte frei liegt. Dort hinein kommt Deutschland so groß wie möglich, im Termin der Ort */
+  function platz() {
+    if (!lager.tisch?.setzeFrei) return;
+    const r = (s: string) => document.querySelector(s)?.getBoundingClientRect(), rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    // Ein einzelnes Land soll auch neben Auswahl und Landeskarte frei liegen. Ganz Deutschland darf unter der Landeskarte liegen, sie geht wieder zu
+    const nah = z.phase === 'planen' && lager.blick !== 'tisch';
+    const links = Math.max(nah ? (r('.filter')?.right ?? 0) : 0, r('.zettel')?.right ?? 0, r('.abend')?.right ?? 0), gespraech = r('.dialog'), handy = r('.handy')?.left ?? innerWidth;
+    const rechts = gespraech && !lager.schaut ? Math.min(handy, gespraech.left) : nah ? Math.min(handy, r('section.land')?.left ?? handy) : handy, unten = Math.min(r('.plan')?.top ?? innerHeight, lager.schaut && gespraech ? gespraech.top : innerHeight);
+    lager.tisch.setzeFrei({ l: links + 0.8 * rem, o: (r('header')?.bottom ?? 0) + 0.9 * rem, r: rechts - 0.8 * rem, u: unten - 0.7 * rem });
+  }
+  let fenster = $state([0, 0]);
+  $effect(() => {
+    void [fenster, kopf, z.phase, lager.schaut, lager.unterwegs, lager.tisch, lager.einstellungen.schrift, lager.blick, lager.land];
+    if (!neu) return;
+    // Erst wenn die Leisten stehen
+    const f = requestAnimationFrame(platz);
+    return () => cancelAnimationFrame(f);
+  });
+  const ueberspringe = () => lager.unterwegs && lager.zeit.fertig();
   // Beginnt ein Termin, fährt die Kamera von selbst hin.
   $effect(() => {
-    if (th) lager.tisch?.fliege({ ort: th.ort, oben: lager.schaut });
+    if (th && neu) lager.tisch!.fliege({ ort: th.ort });
+    else if (th) lager.tisch?.fliege({ ort: th.ort, oben: lager.schaut });
   });
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (rolleOffen = false)} onpointerdown={(e) => rolleOffen && !rolleFeld?.contains(e.target as Node) && (rolleOffen = false)} />
-<header bind:offsetHeight={kopf}>
-  <div class="karte"><span class="klein">{d.wochentag}, {uhr} Uhr</span><b>{d.tag} 2011</b></div>
+<svelte:window onresize={() => (fenster = [innerWidth, innerHeight])} onkeydowncapture={(e) => {
+  if (lager.unterwegs && !e.repeat && !['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) {
+    // Die Taste überspringt nur den Raffer und wählt nicht gleich eine Antwort
+    ueberspringe();
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  } else if (e.key === 'Escape') rolleOffen = false;
+}} onpointerdown={(e) => rolleOffen && !rolleFeld?.contains(e.target as Node) && (rolleOffen = false)} />
+<header class={{ eng: neu }} bind:offsetHeight={kopf}>
+  {#if neu}<div class="karte uhr"><time>{uhr}</time><span><b>{d.wochentag}</b>{d.tag} 2011</span></div>
+  {:else}<div class="karte"><span class="klein">{d.wochentag}, {uhr} Uhr</span><b>{d.tag} 2011</b></div>{/if}
   <div class="karte"><span class="klein">Du bist in</span><b>{wo}</b></div>
   <div class="karte rolle" bind:this={rolleFeld}>
     <button onclick={() => (rolleOffen = !rolleOffen)} aria-expanded={rolleOffen} disabled={z.phase !== 'planen' || !lager.zeigt('rolle')} title={z.phase === 'planen' ? '' : 'Die Rolle wechselt man morgens'}><span class="klein">{imAmt ? 'In Sachsen-Anhalt bist du' : amtText ? 'Hier bist du' : z.phase === 'planen' && lager.zeigt('rolle') ? 'Rolle wechseln' : 'Heute bist du'}</span><b>{imAmt ? amtText : ROLLE_NAME[z.rolle]}{#if lager.einstellungen.partei}<i class="punkt privat" style:background={PARTEI_FARBE[lager.einstellungen.partei]} title="Du fühlst dich nah: {lager.partei(lager.einstellungen.partei)}"></i>{/if}</b></button>
@@ -86,7 +122,7 @@
     {/if}
   </div>
   <button class="karte menue" onclick={() => (lager.menue = true)}>Menü</button>
-{#if lager.zeigt('echt')}<div class="schalter karte" role="group" aria-label="Welche Welt zeigt der Tisch?">
+{#if lager.zeigt('echt')}<div class="schalter karte" role="group" aria-label="Welche Welt zeigt die Karte?">
   <button class={{ an: !lager.zeigeEcht }} aria-pressed={!lager.zeigeEcht} onclick={() => lager.schalteEcht(false)}>Dein Versuch</button>
   <button class={{ an: lager.zeigeEcht }} aria-pressed={lager.zeigeEcht} disabled={lager.schaut} onclick={() => lager.schalteEcht(true)}>Wirklichkeit</button>
 </div>{/if}
@@ -108,15 +144,22 @@
   <button class="ton" onclick={() => (lager.akte = 'ton')} title="Was heißt das?"><span>Umgangston</span><i><u style:left="{ton}%"></u></i><b>{tonName(ton)}</b></button>
 </div>{/if}
 
-{#if z.phase === 'ende'}
+{#if lager.unterwegs}
+  <!-- Die Zeit läuft: nur Karte, Uhr und Leiste -->
+  <button class="raffer" aria-label="Weiter" onclick={ueberspringe}></button>
+  {#if lager.zeit.gross}<div class="gross" style:opacity={lager.zeit.gross}>{d.wochentag}<small>{d.tag} 2011</small></div>{/if}
+{:else if z.phase === 'ende'}
   <Ende />
 {:else}
-  {#if z.phase === 'abend'}<Abend />{:else if !lager.schaut}<Zettel />{/if}
-  {#if z.phase !== 'abend' && !lager.schaut}<Plan />{/if}
+  {#if z.phase === 'abend'}<Abend />{:else if neu ? z.phase === 'planen' : !lager.schaut}<Zettel />{/if}
+  {#if !neu && z.phase !== 'abend' && !lager.schaut}<Plan />{/if}
   {#if z.phase === 'termin' || z.phase === 'privat'}<Dialog />{/if}
   {#if (z.phase === 'planen' || z.phase === 'abend') && lager.zeigt('filter')}<Filter />{/if}
-  <Handy {uhr} />
   {#if z.phase === 'planen' && lager.sendungAn}<Sendung />{:else if z.phase === 'planen' && lager.morgen && lager.morgenblatt}<Morgen />{:else if lager.klingelt}<Anruf />{/if}
+{/if}
+{#if z.phase !== 'ende'}
+  {#if neu && (!lager.schaut || lager.unterwegs)}<Tag />{/if}
+  <Handy {uhr} />
 {/if}
 {#if lager.zeigeEcht}<div class="echt">So war es wirklich</div>{/if}
 {#if z.phase !== 'ende'}<button class="zettelknopf" onclick={() => (lager.testzettel = true)}>Das nervt / Das ist gut</button>{/if}
@@ -128,6 +171,12 @@
   /* Wird es eng, rutschen Akku und Beliebtheit in die zweite Zeile. */
   header { position: fixed; left: 1rem; right: 18.4rem; top: 0.9rem; display: flex; flex-wrap: wrap; gap: 0.6rem; z-index: 5; pointer-events: none; }
   header > * { padding: 0.45rem 0.85rem; pointer-events: auto; }
+  .uhr { display: flex; align-items: center; gap: 0.75rem; }
+  .uhr time { font-size: 2.45rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 5.6rem; }
+  .uhr span { font-size: 0.95rem; line-height: 1.2; min-width: 6.6rem; }
+  .raffer { position: fixed; inset: 0; z-index: 25; cursor: default; }
+  .gross { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font-weight: 700; font-size: 4.6rem; line-height: 1.05; color: #fff; text-align: center; text-shadow: 0 3px 26px #041028b0; white-space: nowrap; pointer-events: none; z-index: 5; }
+  .gross small { display: block; font-size: 1.9rem; font-weight: 600; }
   header b { display: block; font-size: 1.18rem; line-height: 1.2; }
   .rolle { position: relative; }
   .punkt { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-left: 0.45rem; }
@@ -157,6 +206,13 @@
   .level .ton { grid-template-columns: 6.3rem 1fr 4.6rem; border-top: 2px solid var(--holz); border-radius: 0; margin-top: 0.2rem; padding-top: 0.3rem; }
   .ton i { position: relative; background: linear-gradient(90deg, #2fa75f, #e8c55a 55%, #c23a22 80%, #6d1410); }
   .level .ton u { position: absolute; top: -0.25rem; bottom: -0.25rem; height: auto; width: 4px; margin-left: -2px; background: var(--tinte); outline: 1px solid #fff; transition: left 0.8s; }
+  /* Mit der großen Uhr rückt der Rest zusammen, damit eine Zeile reicht */
+  .eng { gap: 0.45rem; }
+  .eng > * { padding-left: 0.65rem; padding-right: 0.65rem; }
+  .eng .schalter { padding: 0.25rem; }
+  .eng .schalter button { padding: 0.55rem 0.7rem; }
+  .eng .du { gap: 0.7rem; }
+  .eng .du div { min-width: 4.6rem; gap: 0 0.4rem; font-size: 0.86rem; }
   .echt { position: fixed; inset: 0; border: 0.6rem solid #f4f1e8; pointer-events: none; z-index: 4; display: flex; align-items: flex-start; justify-content: center; padding-top: 4.4rem; color: #fff; font-weight: 700; font-size: 1.4rem; text-shadow: 0 1px 6px #000, 0 0 12px #000; }
   /* Über allem, was das Spiel zeigt: Kritik fällt einem mitten im Gespräch ein */
   .zettelknopf { position: fixed; right: 1rem; top: 14.1rem; background: #f7e36a; padding: 0.4rem 0.8rem; font-weight: 600; font-size: 0.9rem; transform: rotate(-1.2deg); box-shadow: 1px 3px 5px #0005; z-index: 31; }

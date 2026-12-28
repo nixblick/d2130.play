@@ -59,8 +59,8 @@
 </script>
 
 <svelte:window onkeydown={taste} />
-{#if !lager.schaut}<div class="dunkel"></div>{/if}
-<div class={['dialog blatt', { schaut: lager.schaut }]} role="dialog" aria-label={t ? lager.text(t.titel) : p?.titel} tabindex="-1" bind:this={blatt} onscroll={sichte} {@attach messe}>
+{#if !lager.schaut}<div class={['dunkel', { neu: lager.neueKarte }]}></div>{/if}
+<div class={['dialog blatt', { schaut: lager.schaut, seite: lager.neueKarte && !lager.schaut }]} role="dialog" aria-label={t ? lager.text(t.titel) : p?.titel} tabindex="-1" bind:this={blatt} onscroll={sichte} {@attach messe}>
   {#if t}
     <div class="links">
       <div class="fig"><Figur name={t.figur} farbe={FARBE_HEX[t.farbe]} /></div>
@@ -114,6 +114,14 @@
   .leer { color: #9a2a14; font-weight: 600; margin-bottom: 0.6rem; }
   .dunkel { position: fixed; inset: 0; background: #120c0677; z-index: 6; }
   .dialog { position: fixed; left: 19.4rem; right: 23.6rem; max-width: 60rem; margin: 0 auto; top: 6.6rem; max-height: calc(100vh - 8rem); z-index: 21; display: grid; grid-template-columns: 15rem 1fr; min-height: 32rem; outline: none; }
+  /* Karte ohne Tisch: Der Ort bleibt links zu sehen, das Gespräch steht rechts daneben */
+  .dunkel.neu { background: linear-gradient(90deg, #0b172a00 30%, #0b172a66 62%); }
+  .seite { left: auto; right: 23.6rem; margin: 0; width: min(41rem, calc(100vw - 23.6rem - 24rem)); top: calc(var(--oben) + 0.2rem); max-height: calc(100vh - var(--oben) - var(--plan, 0px) - 2.2rem); min-height: 0; grid-template-columns: 11.5rem 1fr; box-shadow: 0 0.8rem 2.4rem #0b1a2a66; }
+  .seite .links { padding: 1.1rem 0.8rem; }
+  .seite .fig { height: 10rem; }
+  .seite .links p { font-size: 0.95rem; }
+  .seite .rechts { padding: 1.1rem 1.2rem; }
+  .seite .satz { font-size: 1.32rem; }
   /* Unten schmal, damit man den Tisch sieht */
   .schaut { top: auto; bottom: 1rem; left: 1rem; min-height: 0; max-height: 46vh; grid-template-columns: 9rem 1fr; box-shadow: 0 6px 24px #0009; }
   .schaut .links { padding: 1rem 0.8rem; }

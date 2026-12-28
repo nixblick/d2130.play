@@ -33,6 +33,9 @@ try {
   seite.on('console', (m) => m.type() === 'error' && fehler.push(`${schritt}: ${m.text()}`));
   seite.on('request', (r) => !r.url().startsWith(`http://127.0.0.1:${port}/`) && r.url() !== DIENST && !/^(data|blob):/.test(r.url()) && fehler.push(`fremde Adresse: ${r.url()}`));
   await seite.addInitScript(([s, b]) => localStorage.setItem('game-d2130-einstellungen', localStorage.getItem('game-d2130-einstellungen') ?? JSON.stringify({ stufe: s, wenigerBewegung: s === 'sparsam', namen: { schwarz: 'Schwarzer Peter' }, bausteine: b })), [stufe, mit ? {} : AUS]);
+  /** Baustein „landkarte“: Zwischen den Terminen rafft die Zeit. Auf „sparsam“ springt sie, da ist nichts abzuwarten */
+  const ruhe = () => seite.waitForFunction(() => !document.querySelector('.raffer'), null, { timeout: 15000 });
+  const uhrzeit = async () => (await seite.locator('header .uhr time').innerText()).split(':').reduce((h, m) => h * 60 + Number(m), 0);
   // Was der Browser gespeichert hat, je Platz
   const gespeichert = (platz) => seite.evaluate((p) => new Promise((gut) => {
     const a = indexedDB.open('game-d2130');
@@ -42,13 +45,13 @@ try {
   const werte = async () => (await seite.locator('.level button:not(.ton)').evaluateAll((l) => l.map((b) => b.title.split(' ')[0]))).join() + (await seite.locator('.level .ton').innerText());
   const bild = async (n) => {
     // Nichts darf aus dem Fenster ragen oder abgeschnitten sein.
-    const raus = await seite.evaluate(() => [...document.querySelectorAll('.zettel,.plan,.dialog,.handy,.level,.abend,.ende,.du,.geraet,header,.schalter,.voll')].filter((e) => {
+    const raus = await seite.evaluate((schilder) => [...document.querySelectorAll('.zettel,.plan,.dialog,.handy,.level,.abend,.ende,.du,.geraet,header,.schalter,.voll,.filter,.legende' + schilder)].filter((e) => {
       const r = e.getBoundingClientRect();
       return r.width && (r.left < -12 || r.top < -12 || r.right > innerWidth + 12 || r.bottom > innerHeight + 12) && !e.closest('.inhalt');
-    }).map((e) => e.className));
+    }).map((e) => e.className), mit ? ',.stadt:not([style*=hidden]),.ebene .land' : '');
     // Die Leisten oben dürfen sich nicht überdecken.
     const quer = await seite.evaluate(() => {
-      const l = [...document.querySelectorAll('header > *,.level,.filter,section.land,.legende,.abend,.zettel,.plan')].map((e) => [e.className || 'header', e.getBoundingClientRect()]);
+      const l = [...document.querySelectorAll('header > *,.level,.filter,section.land,.legende,.abend,.zettel,.plan,.dialog.seite')].map((e) => [e.className || 'header', e.getBoundingClientRect()]);
       return l.flatMap(([n, a], i) => l.slice(i + 1).filter(([, b]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map(([m]) => `${n} / ${m}`));
     });
     // Der gelbe Zettel ist immer erreichbar und verdeckt keinen Knopf
@@ -59,15 +62,87 @@ try {
       const zu = [...document.querySelectorAll('button')].find((b) => { const a = b.getBoundingClientRect(); return b !== k && a.width && b.checkVisibility() && a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom && b.closest('.schleier, .dialog, .handy, .level'); });
       return zu ? `verdeckt „${zu.innerText.slice(0, 30)}“` : '';
     });
+    // Auf der neuen Karte berührt kein Schild ein anderes oder die Leisten, und Deutschland liegt ganz frei
+    if (mit) {
+      const karte = await seite.evaluate(() => {
+        const t = window.__tisch, r = (e) => e.getBoundingClientRect(), quer = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+        const l = [...document.querySelectorAll('.ebene .land, .ebene .stadt')].filter((e) => getComputedStyle(e).visibility === 'visible'), leisten = [...document.querySelectorAll('header > *,.level,.zettel,.plan,.filter,.legende,.handy')], funde = [];
+        l.forEach((a, i) => {
+          for (const b of l.slice(i + 1)) if (quer(r(a), r(b))) funde.push(`Schild ${a.innerText} auf ${b.innerText}`);
+          for (const b of leisten) if (quer(r(a), r(b))) funde.push(`Schild ${a.innerText} unter ${b.className || 'Kopf'}`);
+        });
+        // Nur wenn ganz Deutschland gezeigt wird und nichts davor liegt
+        if (t.neu && t.zielt === 'tisch' && !t.flug && !document.querySelector('.raffer, .schleier, .start, .ende')) {
+          const a = t.aufBild(-321, -443), b = t.aufBild(318, 426), d = { left: a.x, top: a.y, right: b.x, bottom: b.y };
+          for (const e of document.querySelectorAll('header > *,.level,.zettel,.abend,.plan,.handy')) if (quer(d, r(e))) funde.push(`Deutschland unter ${e.className || 'Kopf'}`);
+          const f = t.frei, voll = Math.max((d.right - d.left) / (f.r - f.l), (d.bottom - d.top) / (f.u - f.o));
+          if (voll < 0.98) funde.push(`Deutschland füllt nur ${Math.round(voll * 100)} % des freien Platzes`);
+        }
+        return funde;
+      });
+      if (karte.length) fehler.push(`${schritt}, ${n}: ${karte.join(', ')}`);
+    }
+    const rand = await seite.evaluate(() => { const r = window.__rand; window.__rand = ''; return r; });
+    if (rand) fehler.push(`${schritt}, bis ${n}: Die Karte zeigt über das gebackene Gelände hinaus: ${rand}`);
     if (zettel) fehler.push(`${schritt}, ${n}: gelber Zettel ${zettel}`);
     if (quer.length) fehler.push(`${schritt}: überdeckt sich: ${quer}`);
     if (raus.length) fehler.push(`${schritt}: ragt hinaus: ${raus}`);
     if (ordner) await seite.screenshot({ path: `${ordner}/${n}.jpg`, quality: 82, type: 'jpeg' });
   };
+  // Jedes Bild der ganzen Partie: Keine Ecke darf außerhalb des gebackenen Geländes liegen, auch nicht im Flug
+  await seite.addInitScript(() => {
+    window.__rand = '';
+    const sieh = () => {
+      const t = window.__tisch;
+      if (t?.neu && t.daten && t.leinwand.isConnected) {
+        const [x, y, b, h] = t.gelaende, l = t.sicht.x - (t.km * t.leinwand.clientWidth) / 2, r = t.sicht.x + (t.km * t.leinwand.clientWidth) / 2, o = t.sicht.y - t.sicht.h / 2, u = t.sicht.y + t.sicht.h / 2;
+        const d = [['links', x - l], ['oben', y - o], ['rechts', r - x - b], ['unten', u - y - h]].filter(([, v]) => v > 0);
+        if (d.length) window.__rand = d.map(([n, v]) => `${n} ${Math.round(v)} km`).join(', ');
+      }
+      requestAnimationFrame(sieh);
+    };
+    sieh();
+  });
+  /** In jeder Zoomstufe in alle vier Richtungen bis an den Anschlag ziehen */
+  const raender = async (wo) => {
+    await klick('Landschaft');
+    const frei = await seite.evaluate(() => { const t = window.__tisch.leinwand; for (let y = 0.3; y < 0.8; y += 0.05) for (let x = 0.3; x < 0.75; x += 0.03) if ([[0, 0], [-60, 0], [60, 0], [0, -60], [0, 60]].every(([a, b]) => document.elementFromPoint(innerWidth * x + a, innerHeight * y + b) === t)) return [innerWidth * x, innerHeight * y]; return null; });
+    if (!frei) return void fehler.push(`${wo}: Keine freie Stelle auf der Karte zum Ziehen`);
+    const lage = () => seite.evaluate(() => ({ ...window.__tisch.sicht })), [x, y] = frei;
+    const bildchen = await seite.evaluate(async () => { const b = new Image(); b.src = 'karte2/weit-farbe.webp'; await b.decode(); const [, , w, h] = window.__tisch.gelaende; return b.width / b.height / (w / h); });
+    if (Math.abs(bildchen - 1) > 0.01) fehler.push('public/karte2 ist veraltet: Das weite Kartenbild hat andere Maße als GELAENDE in src/karte/land.ts');
+    const stufen = [];
+    for (const rad of [3000, -350, -350, -400, -3000]) {
+      await seite.mouse.move(x, y);
+      await seite.mouse.wheel(0, rad);
+      await seite.waitForTimeout(60);
+      stufen.push(Math.round((await lage()).h));
+      for (const [dx, dy] of [[0, -1], [-1, 0], [0, 1], [1, 0]]) {
+        const vorher = await lage();
+        for (let i = 0; i < 3; i++) {
+          await seite.mouse.move(x, y);
+          await seite.mouse.down();
+          await seite.mouse.move(x + dx * 2500, y + dy * 2500, { steps: 3 });
+          await seite.mouse.up();
+        }
+        await seite.waitForTimeout(40);
+        const nachher = await lage();
+        if (rad < 0 && Math.hypot(nachher.x - vorher.x, nachher.y - vorher.y) < 20) fehler.push(`${wo}: Ziehen nach ${[dx, dy]} bewegt die Karte nicht, Höhe ${Math.round(vorher.h)} km`);
+      }
+    }
+    if (new Set(stufen).size !== stufen.length) fehler.push(`${wo}: Zoomstufen unterscheiden sich nicht: ${stufen}`);
+    await seite.locator('.gebiete button').first().click();
+    await seite.waitForTimeout(stufe === 'sparsam' ? 200 : 1800);
+    await bild(`raender-${wo}`);
+  };
   const klick = (n, o = {}) => seite.getByRole('button', { name: n, exact: true, ...o }).first().click();
   /** Welcher Partei man sich nah fühlt, darf auf dem Bildschirmfoto nicht zu sehen sein: Mit jeder Partei ist es Punkt für Punkt dasselbe Bild */
   const parteiGeheim = async (wo) => {
     const wahl = seite.getByLabel(/Partei, der du dich nah fühlst/), bilder = [];
+    // Liefe die Uhr weiter, wären schon deshalb keine zwei Bilder gleich
+    const ruhig = await seite.evaluate(() => { const r = window.__tisch.ruhig; window.__zeit.haelt = window.__tisch.ruhig = true; return r; });
+    // Ein Flug, der noch läuft, darf erst ankommen
+    if (stufe !== 'sparsam') await seite.waitForTimeout(2000);
     await klick('Menü');
     const eigene = await wahl.inputValue(), alle = await wahl.locator('option').evaluateAll((l) => l.map((o) => o.value));
     await seite.keyboard.press('Escape');
@@ -83,6 +158,7 @@ try {
       await klick('Abbrechen');
     }
     if (ordner && new Set(bilder).size !== 1) bilder.forEach((b, i) => writeFileSync(`${ordner}/verrat-${wo}-${i}.jpg`, Buffer.from(b.split(',')[1], 'base64')));
+    await seite.evaluate((r) => { window.__zeit.haelt = false; window.__tisch.ruhig = r; }, ruhig);
     if (new Set(bilder).size !== 1) fehler.push(`${wo}: Das Bildschirmfoto verrät, welcher Partei man sich nah fühlt`);
   };
   await seite.goto('http://127.0.0.1:' + port + '/');
@@ -96,6 +172,7 @@ try {
   await klick('Kompromisspartei');
   await bild('01-tempo');
   await klick('Los geht’s');
+  await ruhe();
   await bild('02-morgen');
   for (let tag = 1; tag <= 9; tag++) {
     schritt = `Tag ${tag}`;
@@ -105,7 +182,7 @@ try {
       await bild(`${tag}0-sendung`);
       await aus.click();
     }
-    const an = seite.getByRole('button', { name: /^(An den Tisch|Weiter)$/ });
+    const an = seite.getByRole('button', { name: /^(An den Tisch|Auf geht’s|Weiter)$/ });
     if (await an.count()) {
       if (tag > 1) await bild(`${tag}0-ereignis`);
       await an.click();
@@ -129,7 +206,7 @@ try {
       await seite.waitForTimeout(300);
       await seite.reload();
       await seite.getByRole('button', { name: /^Weiterspielen/ }).click({ timeout: 40000 });
-      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Weiter)$/]) {
+      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Auf geht’s|Weiter)$/]) {
         const k = seite.getByRole('button', { name: n });
         if (await k.count()) await k.click();
       }
@@ -149,7 +226,7 @@ try {
       await seite.waitForTimeout(300);
       await seite.reload();
       await seite.getByRole('button', { name: /^Weiterspielen/ }).click({ timeout: 40000 });
-      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Weiter)$/]) {
+      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Auf geht’s|Weiter)$/]) {
         const k = seite.getByRole('button', { name: n });
         if (await k.count()) await k.click();
       }
@@ -202,10 +279,17 @@ try {
       if ((await titel()).join() !== bund.join()) fehler.push('Zurück in Berlin stehen andere Fragen da');
       // Karte überall gleich groß: Eine Strecke im Norden ist auf dem Bild so lang wie dieselbe im Süden
       const [nord, sued] = await seite.evaluate(() => {
-        const tisch = window.__tisch, weit = (y) => tisch.aufBild(500, y).x - tisch.aufBild(400, y).x;
-        return [weit(300), weit(1000)];
+        // Bildpunkte je echtem Kilometer, einmal nach Osten und einmal nach Süden
+        const t = window.__tisch, p = (lo, la) => t.aufBild(...t.punkt(lo, la)), strecke = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+        const mass = (la) => Math.sqrt((strecke(p(9.7, la), p(11.2, la)) / (1.5 * 111.32 * Math.cos((la * Math.PI) / 180))) * (strecke(p(10.45, la - 0.4), p(10.45, la + 0.4)) / (0.8 * 111.2)));
+        return [mass(54.2), mass(47.9)];
       });
-      if (Math.abs(nord / sued - 1) < 0.005 !== mit) fehler.push(`Maßstab Nord zu Süd ist ${(nord / sued).toFixed(3)}`);
+      if (Math.abs(nord / sued - 1) < 0.01 !== mit) fehler.push(`Maßstab Nord zu Süd ist ${(nord / sued).toFixed(3)}`);
+      // Der alte Tisch hat einen eigenen Baustein dafür, hier einmal von Hand
+      if (!mit) {
+        const gerade = await seite.evaluate(() => { const t = window.__tisch, weit = (y) => t.aufBild(500, y).x - t.aufBild(400, y).x; t.setzeGerade(true); return new Promise((r) => setTimeout(() => { const v = weit(300) / weit(1000); t.setzeGerade(false); r(v); }, 300)); });
+        if (Math.abs(gerade - 1) > 0.005) fehler.push(`Baustein „gerade“: Maßstab Nord zu Süd ist ${gerade.toFixed(3)}`);
+      }
       const wer = async (n) => (await seite.locator('.stadt', { hasText: n }).locator('.tuch').getAttribute('aria-label', { timeout: 1000 }).catch(() => ''))?.split(' und ').length;
       if (mit && ((await wer('Hamburg')) !== 1 || (await wer('Köln')) !== 2)) fehler.push('Fähnchen zeigen nicht die Regierung');
       if (!mit && (await seite.locator('.stadt .tuch').count())) fehler.push('Farbige Fähnchen, obwohl abgeschaltet');
@@ -290,11 +374,74 @@ try {
     while ((await planVoll.count()) < 2 && (await da.count())) await da.nth(tag % (await da.count())).click();
     if (tag !== 3) await seite.locator('.privat button').first().click();
     if (tag === 1 || tag === 6) {
-      for (const f of tag === 1 ? ['Arbeitslosigkeit', 'Solarstrom', 'Wer regiert'] : ['Wer regiert']) {
+      // Was die Karte je Auswahl zeigt, steht in docs/design/karte-2/README.md
+      const EBENEN = { Landschaft: 'verkehr', 'Wer regiert': '', Arbeitslosigkeit: 'pendler', Armutsrisiko: '', 'CO₂ je Kopf': 'kohle,solar,strom,wind', Solarstrom: 'solar,strom', Windkraft: 'strom,wind' };
+      const ebenen = () => seite.evaluate(() => window.__tisch.ebenen.join());
+      if (mit && (await ebenen()) !== EBENEN.Landschaft) fehler.push(`Landschaft zeigt ${await ebenen()}`);
+      for (const f of tag === 1 ? (mit ? Object.keys(EBENEN).slice(1) : ['Arbeitslosigkeit', 'Solarstrom', 'Wer regiert']) : ['Wer regiert']) {
         await klick(f);
         await seite.waitForTimeout(150);
         await bild(`${tag}1-filter-${f.replaceAll(' ', '')}`);
+        if (mit && (await ebenen()) !== EBENEN[f]) fehler.push(`${f} zeigt ${await ebenen()} statt ${EBENEN[f]}`);
+        if (mit && !(await seite.locator('.legende a').count())) fehler.push(`${f}: Legende ohne Quelle`);
+        if (mit && f === 'Wer regiert' && (await seite.locator('.land .fahne', { has: seite.locator('u:nth-child(2)') }).count()) < 10) fehler.push('Fahnen zeigen nicht alle Parteien der Regierung');
         if ((await seite.locator('.ebene .land:visible').count()) !== 16) fehler.push(`Filter ${f}: nicht alle 16 Länder beschriftet`);
+      }
+      if (mit && breite >= 1600) {
+        // Das dritte Fenster gehört im Prüflauf dem alten Tisch. Die neue Karte muss auch dort passen, und beim Ziehen am Fensterrand
+        await seite.setViewportSize({ width: 1280, height: 720 });
+        for (const f of ['Landschaft', 'CO₂ je Kopf', 'Wer regiert']) {
+          await klick(f);
+          await seite.waitForTimeout(stufe === 'sparsam' ? 250 : 1300);
+          await bild(`${tag}1-klein-${f.replaceAll(' ', '')}`);
+        }
+        if (tag === 1) await raender('1280x720');
+        await seite.setViewportSize({ width: 1920, height: 1080 });
+        await seite.waitForTimeout(stufe === 'sparsam' ? 250 : 1300);
+        if (tag === 1) await raender('1920x1080');
+        await seite.setViewportSize({ width: breite, height: hoehe });
+        await seite.waitForTimeout(stufe === 'sparsam' ? 250 : 1300);
+      }
+      if (mit && tag === 1) {
+        // Der Bus kommt erst am 14.04. Hier stellt die Prüfung das Datum der Anzeige von Hand, der Spielstand bleibt, wie er ist
+        await klick('Landschaft');
+        const busschild = seite.locator('.ebene .bus'), stell = async (d) => { await seite.evaluate((d) => { const u = window.__zeit; if (d) { window.__vorher ??= [u.haelt, u.tag]; u.haelt = true; u.tag = d; } else { [u.haelt, u.tag] = window.__vorher; delete window.__vorher; } }, d); await seite.waitForTimeout(stufe === 'sparsam' ? 200 : 4000); };
+        const wo = () => seite.evaluate(() => window.__tisch.busOrt);
+        if (await busschild.count() || (await wo())) fehler.push('Der Bus fährt schon im Testmonat');
+        for (const [d, was] of [['2011-04-14', 'Steht mit einer Panne in Magdeburg'], ['2011-05-10', 'Fährt nach Hannover'], ['2011-06-08', 'Festgesetzt in Hannover'], ['2011-07-06', 'Steht in Berlin'], ['2011-08-10', 'Fährt nach Stuttgart'], ['2011-09-19', 'Steht in Stuttgart']]) {
+          await stell(d);
+          if (!(await wo()) || !(await busschild.isVisible())) { fehler.push(`Bus am ${d} nicht zu sehen`); continue; }
+          await busschild.click();
+          const steht = await busschild.innerText();
+          if (!steht.includes(was) || !steht.includes('Spielannahme: In Wirklichkeit fährt er erst seit 2025.')) fehler.push(`Bus am ${d}: ${steht}`);
+          await seite.waitForTimeout(150);
+          // Weder das eigene Schild noch ein Ortsschild liegt auf dem Bus, und das offene Schild verdeckt keine Stadt
+          const davor = await seite.evaluate(() => { const t = window.__tisch, o = t.busOrt, p = t.aufBild(o.x, o.y), r = document.querySelector('.ebene .bus').getBoundingClientRect(), da = [...document.querySelectorAll('.ebene .stadt, .ebene .bus, .ebene .punkt')].filter((e) => getComputedStyle(e).visibility === 'visible'); return [...da.filter((e) => { const q = e.getBoundingClientRect(); return q.left < p.x + 5 && q.right > p.x - 5 && q.top < p.y + 3 && q.bottom > p.y - 8; }).map((e) => `${e.innerText} auf dem Bus`), ...da.filter((e) => { const q = e.getBoundingClientRect(); return !e.classList.contains('bus') && q.left < r.right - 1 && q.right > r.left + 1 && q.top < r.bottom - 1 && q.bottom > r.top + 1; }).map((e) => `Schild des Busses auf ${e.innerText}`)]; });
+          if (davor.length) fehler.push(`Bus am ${d}: ${davor}`);
+          if ((await seite.locator('header .uhr').innerText()).includes('undefined')) fehler.push(`Die Uhr kennt den Monat von ${d} nicht`);
+          await bild(`14-bus-${d}`);
+          await busschild.click();
+        }
+        const ruhig = await seite.evaluate(() => { const t = window.__tisch, r = t.ruhig; t.ruhig = true; t.setzeBus({ von: 'Berlin', nach: 'Stuttgart', anteil: 0.2, zustand: 'faehrt' }); t.zeichne(0); const o = t.busOrt, z = t.punkt(9.18, 48.78); t.ruhig = r; return Math.hypot(o.x - z[0], o.y - z[1]); });
+        if (ruhig > 45) fehler.push(`Bei „Weniger Bewegung“ steht der Bus ${Math.round(ruhig)} km neben dem Ziel`);
+        await stell('2011-08-11');
+        await klick('Wer regiert');
+        await seite.waitForTimeout(150);
+        if ((await busschild.count()) || (await wo())) fehler.push('Der Bus fährt auch auf anderen Karten');
+        await klick('Landschaft');
+        await klick('Menü');
+        await seite.getByLabel('Der Adenauer-Bus fährt über die Karte').click();
+        await klick('Zurück ins Spiel');
+        if ((await busschild.count()) || (await wo())) fehler.push('Der Bus fährt, obwohl er abgeschaltet ist');
+        await klick('Menü');
+        await seite.getByLabel('Der Adenauer-Bus fährt über die Karte').click();
+        await klick('Zurück ins Spiel');
+        await stell('2011-10-26');
+        if ((await busschild.count()) || (await wo())) fehler.push('Der Bus ist nach dem 25.10. noch da');
+        await stell(null);
+        await raender(`${breite}x${hoehe}`);
+        await klick('Wer regiert');
+        await seite.waitForTimeout(150);
       }
       const schild = seite.locator('.ebene .land', { hasText: 'Bayern' });
       const by = await schild.boundingBox();
@@ -316,11 +463,16 @@ try {
       await klick('Landeskarte schließen');
     }
     await bild(`${tag}1-plan`);
+    const morgens = mit ? await uhrzeit() : 0;
+    if (mit && (morgens < 420 || morgens > 479)) fehler.push(`${schritt}: Der Tag beginnt um ${morgens} Minuten`);
     await klick('Tag beginnen');
+    await ruhe();
+    if (mit && (await uhrzeit()) < 480) fehler.push(`${schritt}: Der erste Termin beginnt vor acht`);
     if (tag === 3) {
       // Auch mitten am Tag darf ein Neuladen nichts kosten: erstes Gespräch führen, neu laden, weiterspielen
       await seite.locator('.dialog .antwort:not(:disabled)').first().click();
       await klick('Weiter');
+      await ruhe();
       const vor = await seite.locator('.dialog').innerText(), stand = await werte();
       await seite.waitForTimeout(300);
       await seite.reload();
@@ -334,6 +486,7 @@ try {
       await seite.locator('.dialog .antwort:not(:disabled)', { hasText: wortlaut('s07', 'freistellung') }).first().click();
       await seite.locator('.level .neu').first().waitFor({ timeout: 2000 }).catch(() => fehler.push('Änderung am Level blitzt nicht auf'));
       await klick('Weiter');
+      await ruhe();
       await seite.waitForTimeout(4300);
       if (await seite.locator('.level .neu').count()) fehler.push('Änderung am Level bleibt stehen');
     }
@@ -353,11 +506,12 @@ try {
         if (tag === 1 && i === 0) {
           // Sehr flaches Gespräch: Der Hinweis nennt, was fehlt, und ein Klick darauf zeigt es
           const flach = await seite.addStyleTag({ content: '.dialog { min-height: 0 !important; max-height: 18rem !important; }' });
-          await seite.waitForTimeout(150);
+          // Unter Last braucht der Browser länger als sonst, bis er die neue Höhe meldet
+          await seite.locator('.dialog .mehr').waitFor({ timeout: 3000 }).catch(() => {});
           const zu = await lage();
           if (!zu.verdeckt || !zu.hinweis) fehler.push('Flaches Gespräch ohne Hinweis auf weitere Antworten');
           else await seite.locator('.dialog .mehr').click();
-          await seite.waitForTimeout(150);
+          await seite.locator('.dialog .mehr').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
           const auf = await lage();
           if (auf.verdeckt || auf.hinweis) fehler.push(`Nach dem Klick auf den Hinweis fehlen noch ${auf.verdeckt} Antworten`);
           await flach.evaluate((s) => s.remove());
@@ -380,8 +534,8 @@ try {
           });
           if (tag === 3) {
             // Der Tisch ist frei, aber der Blick bleibt am Ort, und die Wirklichkeit wartet bis nach dem Termin
-            const kamera = () => seite.evaluate(() => JSON.stringify(window.__tisch.ist) + JSON.stringify(window.__tisch.flug?.nach ?? null));
-            await seite.waitForTimeout(300);
+            const kamera = () => seite.evaluate(() => { const k = window.__tisch, ziel = k.flug?.nach; return JSON.stringify(k.neu ? [k.zielt, ziel ?? k.sicht] : [k.ist, ziel ?? null], (_, v) => (typeof v === 'number' ? Math.round(v) : v)); });
+            await seite.waitForTimeout(stufe === 'sparsam' ? 300 : 2000);
             const wo = await kamera();
             for (const [x, y] of [[0.2, 0.4], [0.35, 0.35], [0.5, 0.4], [0.45, 0.5]]) await seite.mouse.click(breite * x, hoehe * y);
             await seite.waitForTimeout(300);
@@ -393,6 +547,7 @@ try {
         // Weiter geht es auch mit der Eingabetaste
         if (tag % 2) await seite.keyboard.press('Enter');
         else await klick('Weiter');
+        await ruhe();
       } else break;
     }
     if (tag === 2) {
@@ -419,7 +574,11 @@ try {
     }
     await seite.evaluate(() => (document.querySelector('.abend').scrollTop = 0));
     await bild(`${tag}5-abend`);
+    if (mit && (await uhrzeit()) < 1140) fehler.push(`${schritt}: Am Abend ist es erst ${await uhrzeit()} Minuten nach Mitternacht`);
+    const heute = mit ? await seite.locator('header .uhr span').innerText() : '';
     await klick('Schlafen gehen');
+    await ruhe();
+    if (mit && (await seite.locator('header .uhr span').innerText()) === heute) fehler.push(`${schritt}: Nach der Nacht steht noch das alte Datum da`);
     if (tag === 2) {
       // Neu laden und weiterspielen muss denselben Stand ergeben.
       const vor = await werte();
@@ -436,7 +595,7 @@ try {
     }
     if (tag === 3) {
       // Grafik und Rolle mitten im Spiel wechseln, der Plan bleibt liegen
-      const k = seite.getByRole('button', { name: /^(An den Tisch|Weiter)$/ });
+      const k = seite.getByRole('button', { name: /^(An den Tisch|Auf geht’s|Weiter)$/ });
       if (await k.count()) await k.click();
       await seite.locator('.zettel .z:not(.zu)').first().click();
       for (const s of stufe === 'sparsam' ? ['mittel', 'sparsam'] : ['mittel', stufe]) {
@@ -455,7 +614,7 @@ try {
       if (await seite.locator('.plan .voll').count()) await seite.locator('.plan .voll').first().click();
     }
     if (tag === 4) {
-      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Weiter)$/]) {
+      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Auf geht’s|Weiter)$/]) {
         const k = seite.getByRole('button', { name: n });
         if (!(await k.count())) continue;
         if (n.source.includes('Krimi')) {
@@ -472,7 +631,7 @@ try {
       await menue.locator('.platz').nth(1).getByRole('button', { name: 'Laden' }).click();
       await menue.waitFor({ state: 'detached' });
       if ((await werte()) !== vor) fehler.push('Platz 1 lädt andere Werte');
-      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Weiter)$/]) {
+      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Auf geht’s|Weiter)$/]) {
         const k = seite.getByRole('button', { name: n });
         if (await k.count()) await k.click();
       }
@@ -573,17 +732,19 @@ try {
   await seite.getByRole('button', { name: /^Mensch ohne Amt/ }).click();
   await klick('Kompromisspartei');
   await klick('Los geht’s');
+  await ruhe();
   const neu = await seite.locator('.neue .n').first().innerText().catch(() => '');
   if (!neu) fehler.push('Im neuen Spiel fehlt die erste Nachricht');
-  const heute = seite.getByRole('button', { name: /^(An den Tisch|Weiter)$/ });
+  const heute = seite.getByRole('button', { name: /^(An den Tisch|Auf geht’s|Weiter)$/ });
   if (await heute.count()) await heute.click();
   await klick('Menü');
   await seite.locator('.platz', { hasText: 'Platz 5' }).getByRole('button', { name: 'Laden' }).click();
   await seite.waitForTimeout(200);
-  const an5 = seite.getByRole('button', { name: /^(An den Tisch|Weiter)$/ });
+  const an5 = seite.getByRole('button', { name: /^(An den Tisch|Auf geht’s|Weiter)$/ });
   if (await an5.count()) await an5.click();
   await seite.locator('.apps button').nth(0).click();
-  await seite.locator('#m-n02').waitFor();
+  // Nicht auf eine bestimmte Nachricht warten: Je langsamer der Lauf, desto mehr war schon gelesen
+  await seite.locator('.schirm .kopf h2').waitFor();
   if (await seite.locator('.inhalt > #m-n01').count()) fehler.push('Ein neues Spiel macht Gelesenes in anderen Spielständen wieder ungelesen');
   if (mit) {
     // Wer zum ersten Mal spielt, sieht am ersten Tag nur das Nötige, danach kommt mehr dazu
@@ -594,8 +755,9 @@ try {
     await klick('Kompromisspartei');
     await seite.getByLabel('Ich kenne das Spiel schon').uncheck();
     await klick('Los geht’s');
+    await ruhe();
     await seite.locator('.neu', { hasText: 'Links liegen Fragen' }).waitFor();
-    await klick('An den Tisch');
+    await klick('Auf geht’s');
     const da = async () => (await Promise.all(['.gebiete', '.filter', '.schalter', '.thermo', '.apps button'].map((s) => seite.locator(s).count()))).join();
     const rolleZu = () => seite.locator('.rolle > button').isDisabled();
     if ((await da()) !== '0,0,0,0,1' || !(await rolleZu())) fehler.push(`Erster Tag zeigt zu viel: ${await da()}`);
@@ -610,16 +772,21 @@ try {
     await klick('Wer regiert');
     await schalteEinstieg();
     if (!(await seite.locator('.nadel').count()) || (await da()) !== '0,0,0,0,1') fehler.push('Filter bleibt stehen, obwohl der Einstieg ihn ausblendet');
-    // Nach dem Neuladen am ersten Tag weiter nur Nachrichten
+    // Nach dem Neuladen am ersten Tag weiter nur Nachrichten. Gelesenes sichert den Stand
+    await seite.locator('.apps button').first().click();
+    await seite.waitForTimeout(300);
+    await klick('Zurück');
     await seite.waitForTimeout(200);
     await seite.reload();
     await seite.getByRole('button', { name: /^Weiterspielen/ }).click({ timeout: 40000 });
-    await klick('An den Tisch');
+    await klick('Auf geht’s');
     if ((await seite.locator('.neue').innerText()).includes('Schlagzeilen')) fehler.push('Nach dem Neuladen zeigt der erste Tag Schlagzeilen');
     for (const [soll, zu] of [['1,1,0,1,8', true], ['1,1,1,1,8', false]]) {
       await klick('Heute nichts tun');
+      await ruhe();
       await klick('Schlafen gehen');
-      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Weiter)$/]) {
+      await ruhe();
+      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Auf geht’s|Weiter)$/]) {
         const k = seite.getByRole('button', { name: n });
         if (!(await k.count())) continue;
         if (n.source.includes('Tisch') && !(await seite.locator('.blatt .neu').count())) fehler.push('Morgenblatt sagt nicht, was neu ist');
@@ -632,7 +799,7 @@ try {
   schritt = 'Verlust beim Laden';
   let frei, mal = 0;
   const warte = new Promise((r) => (frei = r));
-  await seite.route('**/karte/hoehe.bin', async (r) => {
+  await seite.route(mit ? '**/karte2/netze.json' : '**/karte/hoehe.bin', async (r) => {
     if (!mal++) await warte;
     await r.continue();
   });
@@ -646,6 +813,17 @@ try {
   frei();
   await seite.waitForTimeout(1500);
   if ((await seite.locator('canvas').count()) !== 1 || (await nochmal.count()) || mal !== 2 || !(await seite.evaluate(() => window.__tisch.leinwand.isConnected))) fehler.push(`Nach Verlust beim Laden: ${await seite.locator('canvas').count()} Tische, ${mal} Ladeversuche`);
+  if (mit && breite >= 1600) {
+    // „Hoch“ ist die Vorgabe. „Mittel“ aus einer alten Fassung war keine Wahl, eine eigene Wahl bleibt
+    schritt = 'Vorgabe der Grafik';
+    for (const [alt, soll] of [[{ stufe: 'mittel' }, 'hoch'], [{ stufe: 'mittel', gewaehlt: true }, 'mittel']]) {
+      await seite.evaluate((a) => localStorage.setItem('game-d2130-einstellungen', JSON.stringify(a)), alt);
+      await seite.reload();
+      await seite.getByRole('button', { name: 'Einstellungen und Spielstände' }).click({ timeout: 40000 });
+      const da = await seite.locator('select').first().inputValue();
+      if (da !== soll) fehler.push(`Gemerkt war ${JSON.stringify(alt)}, eingestellt ist ${da}`);
+    }
+  }
 } catch (e) {
   fehler.push(`${schritt}: ${e.message.split('\n').slice(0, 4).join(' | ')}`);
 } finally {

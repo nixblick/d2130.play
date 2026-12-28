@@ -4,13 +4,16 @@ import { BUND_REGIERUNG, LAENDER, regierungEcht, WERTE, wertFarbe, type FilterId
 import { AMT_GEBIET, anfang, angebot, LEVEL_START, MORATORIUM, nachrichten, neuesProtokoll, planMinuten, spiele, tagesThemen, terminGrund, TON_START, tue, WAHL_ST } from '../regeln/spiel';
 import { register } from '../inhalte/fragen';
 import type { Aktion, Amt, AtomAntwort, Gebiet, LevelId, Partei, Protokoll, Rolle, Tempo, Zustand } from '../regeln/typen';
-import type { Blick, Stufe, Tisch } from '../tisch/tisch';
+import type { Karte } from '../karte/art';
+import type { Blick, Stufe } from '../tisch/tisch';
 import { FARBE_HEX, NAMEN, PARTEI_FARBE, type NameId } from './namen';
 import { alleStaende, speichere, type Handystand, type Stand } from './speicher';
 import { ton } from './ton';
+import { Zeit } from './zeit.svelte';
 
 export interface Einstellungen {
-  stufe: Stufe; ton: boolean; wenigerMeldungen: boolean; wenigerBewegung: boolean; schrift: number; namen: Partial<Record<NameId, string>>;
+  /** `gewaehlt`: im Menü selbst eingestellt. Bis zum 28.12.2026 war „mittel“ die Vorgabe, die zählt nicht als Wahl */
+  stufe: Stufe; gewaehlt: boolean; ton: boolean; wenigerMeldungen: boolean; wenigerBewegung: boolean; schrift: number; namen: Partial<Record<NameId, string>>;
   /** Partei, der man sich nah fühlt. Bleibt auf dem Rechner, steht weder im Spielstand noch auf dem Testzettel. */
   partei: Partei | null;
   /** Presse bei Terminen: die letzte Wahl gilt am nächsten Tag wieder */
@@ -21,14 +24,16 @@ export interface Einstellungen {
   kennt: boolean;
 }
 const VORGABE: Einstellungen = {
-  stufe: 'mittel', ton: false, wenigerMeldungen: false, wenigerBewegung: matchMedia('(prefers-reduced-motion: reduce)').matches, schrift: 1, namen: {}, partei: null, presse: false, bausteine: {}, kennt: false,
+  stufe: 'hoch', gewaehlt: false, ton: false, wenigerMeldungen: false, wenigerBewegung: matchMedia('(prefers-reduced-motion: reduce)').matches, schrift: 1, namen: {}, partei: null, presse: false, bausteine: {}, kennt: false,
 };
 const SCHLUESSEL = 'game-d2130-einstellungen';
 function gemerkt(): Einstellungen {
   try {
     const alt = localStorage.getItem(SCHLUESSEL);
     // Wer schon Einstellungen aus einer früheren Fassung hat, kennt das Spiel
-    return { ...VORGABE, kennt: !!alt, ...(JSON.parse(alt ?? '{}') as Partial<Einstellungen>) };
+    const e: Einstellungen = { ...VORGABE, kennt: !!alt, ...(JSON.parse(alt ?? '{}') as Partial<Einstellungen>) };
+    if (e.stufe === 'mittel' && !e.gewaehlt) e.stufe = VORGABE.stufe;
+    return e;
   } catch {
     return { ...VORGABE };
   }
@@ -38,7 +43,9 @@ class Lager {
   einstellungen = $state<Einstellungen>(gemerkt());
   protokoll = $state.raw<Protokoll | null>(null);
   z = $state.raw<Zustand | null>(null);
-  tisch = $state.raw<Tisch | null>(null);
+  tisch = $state.raw<Karte | null>(null);
+  /** Die Uhr, die man sieht (Baustein „landkarte“) */
+  zeit = new Zeit();
   /** Planung des Tages, noch nicht bestätigt */
   plan = $state<string[]>([]);
   privat = $state<string | null>(null);
@@ -71,6 +78,7 @@ class Lager {
   ruhe = $state(false);
 
   constructor() {
+    this.zeit.male = (uhr, tag, lauf) => this.tisch?.setzeZeit?.(uhr, tag, lauf);
     ton.an = this.einstellungen.ton;
     void this.ladeStaende();
   }
@@ -106,6 +114,15 @@ class Lager {
   /** Direkt nach einer Antwort: Der Tisch wird frei und zeigt, was sie bewirkt */
   get schaut() {
     return this.baustein('tischblick') && this.z?.phase === 'termin' && !this.z.runde;
+  }
+
+  /** Baustein „landkarte“: die Karte ohne Tisch steht da, mit Uhr und Tagesleiste */
+  get neueKarte() {
+    return !!this.tisch?.neu;
+  }
+  /** Die Zeit läuft gerade im Raffer, die Oberfläche wartet so lange */
+  get unterwegs() {
+    return this.neueKarte && this.zeit.unterwegs;
   }
 
   /** Zählt mit, wie oft ein Stand geladen oder ein Spiel begonnen wurde */
@@ -170,7 +187,7 @@ class Lager {
     this.zeigeEcht = this.menue = false;
     this.filter = this.land = null;
     this.da = nachrichten(this.z, inhalte).map((n) => n.id).slice(0, frisch ? 1 : undefined);
-    this.zeigeTisch();
+    this.zeigeTisch(undefined, frisch);
   }
   private leerePlan() {
     this.plan = [];
@@ -203,17 +220,22 @@ class Lager {
   }
 
   /** Stellt den Tisch so ein, wie es gerade ist. */
-  zeigeTisch(vorher?: Zustand) {
+  zeigeTisch(vorher?: Zustand, frisch = false) {
     const { tisch, z } = this;
     if (!tisch || !z) return;
     tisch.setzeAtom(this.atom);
     tisch.setzeTageszeit({ planen: 0, termin: Math.min(3, z.stelle * 0.8 + 0.4), privat: 2.8, abend: 3, ende: 3 }[z.phase]);
+    if (tisch.neu) this.zeit.folge(z, inhalte, vorher, frisch);
     this.zeigeFahnen();
     this.zeigeFilter();
     // Nach dem Laden oder einem Wechsel der Grafik stehen die Figuren des Tages wieder da
     if (!vorher) {
       tisch.raeumeFiguren();
       for (const f of z.folgen.filter((x) => x.tag === z.tag && !x.handy)) tisch.stelleFiguren(f.ort, 9, FARBE_HEX[inhalte.themen.find((t) => t.id === f.thema)!.farbe]);
+    }
+    if (tisch.neu && (z.phase === 'abend' || z.phase === 'ende') && z.phase !== vorher?.phase) {
+      this.land = null;
+      tisch.fliege('tisch');
     }
     if (z.phase === 'planen' && vorher?.phase !== 'planen') {
       tisch.raeumeFiguren();
@@ -267,7 +289,7 @@ class Lager {
   }
   private zeigeFilter() {
     const w = WERTE.find((x) => x.id === this.filter);
-    this.tisch?.faerbe(!this.filter || !this.z ? null : Object.fromEntries(LAENDER.map((l) => [l, w ? wertFarbe(w, l) : PARTEI_FARBE[this.regierung(l)[0] ?? 'andere']])));
+    this.tisch?.zeige(this.filter, !this.filter || !this.z ? null : Object.fromEntries(LAENDER.map((l) => [l, w ? [wertFarbe(w, l)] : this.regierung(l).map((p) => PARTEI_FARBE[p])])));
   }
 
   springe(ziel: Blick) {

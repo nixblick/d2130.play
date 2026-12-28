@@ -4,12 +4,14 @@
  * Sie ändern nur die Anzeige, nie die Regeln: Ein Spielstand gilt mit und ohne sie.
  */
 export const BAUSTEINE = {
+  landkarte: { an: true, name: 'Neue Landkarte mit Uhr und Tagesleiste' },
   danach: { an: true, name: 'Folgen fürs Land erst nach der Antwort zeigen' },
   nadeln: { an: true, name: 'Stecknadeln auf der Karte anklicken' },
-  tischblick: { an: true, name: 'Nach der Antwort auf den Tisch schauen' },
+  tischblick: { an: true, name: 'Nach der Antwort erst die Karte zeigen' },
   einstieg: { an: true, name: 'Beim ersten Spiel kommt nach und nach mehr dazu' },
   gerade: { an: true, name: 'Karte überall gleich groß, Norden wird nicht kleiner' },
   farbfahnen: { an: true, name: 'Fähnchen in den Farben der Regierung' },
+  adenauerbus: { an: true, name: 'Der Adenauer-Bus fährt über die Karte' },
 } as const;
 export type Baustein = keyof typeof BAUSTEINE;
 

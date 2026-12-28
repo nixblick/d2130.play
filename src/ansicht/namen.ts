@@ -37,7 +37,7 @@ export const ROLLE_TEXT: Record<Rolle, string> = {
   umwelt: 'Du weißt, was der Auerhahn denkt. Stark bei Energie.',
 };
 const WOCHENTAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-const MONAT = ['Januar', 'Februar', 'März'];
+const MONAT = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 export const datum = (tag: string) => {
   const d = new Date(tag + 'T12:00:00');
   return { wochentag: WOCHENTAG[d.getDay()]!, tag: `${d.getDate()}. ${MONAT[d.getMonth()]}`, kurz: `${d.getDate()}.${d.getMonth() + 1}.` };

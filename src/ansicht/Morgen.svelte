@@ -36,7 +36,7 @@
         {#if z.liegen.length > 6}<p class="klein">und {z.liegen.length - 6} weitere Dinge</p>{/if}
       {/if}
       {#each lager.neuHeute as t (t)}<p class="neu">{t}</p>{/each}
-      <button class="knopf" onclick={() => (lager.morgen = false)}>{still ? 'Weiter' : 'An den Tisch'}</button>
+      <button class="knopf" onclick={() => (lager.morgen = false)}>{still ? 'Weiter' : lager.baustein('landkarte') ? 'Auf geht’s' : 'An den Tisch'}</button>
     </div>
   </div>
 {/if}

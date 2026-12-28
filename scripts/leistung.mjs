@@ -8,13 +8,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? 
 try {
   for (const stufe of ['sparsam', 'mittel', 'hoch']) {
     const seite = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-    await seite.addInitScript((s) => localStorage.setItem('game-d2130-einstellungen', JSON.stringify({ stufe: s })), stufe);
+    await seite.addInitScript((s) => localStorage.setItem('game-d2130-einstellungen', JSON.stringify({ stufe: s, gewaehlt: true })), stufe);
     const t0 = Date.now();
     await seite.goto('http://127.0.0.1:5138/');
     await seite.getByRole('button', { name: 'Neues Spiel' }).click({ timeout: 40000 });
     for (const n of [/^Mensch ohne Amt/, 'Keiner davon', 'Los geht’s']) await seite.getByRole('button', { name: n }).click();
     const laden = Date.now() - t0;
-    await seite.getByRole('button', { name: 'An den Tisch' }).click();
+    await seite.getByRole('button', { name: /^(An den Tisch|Auf geht’s)$/ }).click();
     // Dauernd fliegen, damit jede Stufe wirklich zeichnen muss
     const wert = await seite.evaluate(async () => {
       const t = window.__tisch, ziele = ['bw', 'st', 'tisch', 'bund'];
@@ -29,7 +29,7 @@ try {
       return { bilder: ((t.bilder - b) * 1000) / (performance.now() - a), mb: performance.memory.usedJSHeapSize / 1e6, karte: g.getParameter(d.UNMASKED_RENDERER_WEBGL) };
     });
     if (stufe === 'hoch' && process.argv[2]) {
-      await seite.evaluate(() => { const t = window.__tisch; t.fliege('tisch', true); t.spanneFaeden([{ von: 'Karlsruhe', nach: [300, 500], gut: true }, { von: 'Halle', nach: [760, 700], gut: false }]); });
+      await seite.evaluate(() => { const t = window.__tisch; t.fliege('tisch', true); t.spanneFaeden([{ von: 'Karlsruhe', nach: t.punkt(8.4, 52.2), gut: true }, { von: 'Halle', nach: t.punkt(14, 50.8), gut: false }]); });
       await seite.waitForTimeout(2500);
       await seite.screenshot({ path: `${process.argv[2]}/faeden.jpg`, type: 'jpeg', quality: 85 });
     }

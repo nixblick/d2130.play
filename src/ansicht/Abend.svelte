@@ -28,7 +28,7 @@
     <div class="f"><b>{lager.text(f.rueckblick)}</b><small class="klein">{lager.text(f.titel)}{f.handy ? ', per Nachricht' : `, ${f.ort}`}</small>
       {#if f.echt}<small class="klein">Kurs wie in echt</small>{:else}<Wirkung gut={f.gut} schlecht={f.schlecht} mehr={f.mehr} />{/if}</div>
   {/each}
-  <p class="klein">{gehandelt ? 'Alles andere läuft weiter wie in echt.' : 'Was auf dem Tisch lag, liegt morgen schlechter da.'}</p>
+  <p class="klein">{gehandelt ? 'Alles andere läuft weiter wie in echt.' : 'Was heute liegen blieb, steht morgen schlechter da.'}</p>
 </section>
 
 <style>

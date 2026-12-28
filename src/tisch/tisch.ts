@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PARTEI_FARBE } from '../ansicht/namen';
 import type { AtomAntwort, Gebiet } from '../regeln/typen';
-import { ort } from './orte';
+import type { FilterId } from '../inhalte/laender';
+import type { Karte as Spielkarte } from '../karte/art';
+import { ort, punkt } from './orte';
 
 export type Stufe = 'hoch' | 'mittel' | 'sparsam';
 export type Blick = 'tisch' | Gebiet;
@@ -51,7 +54,11 @@ const SCHILD: Record<string, [number, number]> = { Brandenburg: [30, 62], Nieder
 const folge = (saat: number) => () => (saat = (saat * 16807) % 2147483647) / 2147483647;
 const sanft = (t: number) => t * t * (3 - 2 * t);
 
-export class Tisch {
+export class Tisch implements Spielkarte {
+  readonly neu = false;
+  readonly rahmen = [120, 790, 150, 1080] as const;
+  ort = ort;
+  punkt = punkt;
   readonly leinwand: HTMLCanvasElement;
   /** Wird nach jedem Bild gerufen, damit Beschriftungen mitwandern. */
   beimBild: () => void = () => {};
@@ -319,6 +326,11 @@ export class Tisch {
       bild.needsUpdate = true;
     }
     this.re.shadowMap.needsUpdate = this.noetig = true;
+  }
+
+  /** Der alte Tisch kennt je Land nur eine Farbe: die der Partei, die führt */
+  zeige(_filter: FilterId | null, farben: Record<string, string[]> | null) {
+    this.faerbe(farben && Object.fromEntries(Object.entries(farben).map(([n, f]) => [n, f[0] ?? PARTEI_FARBE.andere])));
   }
 
   private landBei(px: number, py: number): string | null {
@@ -683,8 +695,8 @@ export class Tisch {
     if (v.z > 1) return null;
     return { x: ((v.x + 1) * this.halter.clientWidth) / 2, y: ((1 - v.y) * this.halter.clientHeight) / 2 };
   }
-  get abstand() {
-    return this.ist.d;
+  get weit() {
+    return this.ist.d > 1500;
   }
 
   /** Bild des Tisches für den Testzettel. */
