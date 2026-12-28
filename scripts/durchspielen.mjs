@@ -1,6 +1,6 @@
 // Spielt den Testmonat im echten Browser einmal durch und legt Bilder ab.
 // Aufruf: node scripts/durchspielen.mjs [Bilderordner] [stufe]
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
@@ -61,6 +61,26 @@ try {
     if (ordner) await seite.screenshot({ path: `${ordner}/${n}.jpg`, quality: 82, type: 'jpeg' });
   };
   const klick = (n, o = {}) => seite.getByRole('button', { name: n, exact: true, ...o }).first().click();
+  /** Welcher Partei man sich nah fühlt, darf auf dem Bildschirmfoto nicht zu sehen sein: Mit jeder Partei ist es Punkt für Punkt dasselbe Bild */
+  const parteiGeheim = async (wo) => {
+    const wahl = seite.getByLabel(/Partei, der du dich nah fühlst/), bilder = [];
+    await klick('Menü');
+    const eigene = await wahl.inputValue(), alle = await wahl.locator('option').evaluateAll((l) => l.map((o) => o.value));
+    await seite.keyboard.press('Escape');
+    // Die eigene zuletzt, dann ist hinterher alles wie vorher
+    for (const p of [...alle.slice(0, 4).filter((x) => x !== eigene), eigene]) {
+      await klick('Menü');
+      await wahl.selectOption(p);
+      await seite.keyboard.press('Escape');
+      await seite.getByRole('button', { name: /^(Das nervt \/ Das ist gut|Sag uns, was nervt)$/ }).first().click();
+      const b = seite.locator('.foto img');
+      await b.waitFor();
+      bilder.push(await b.getAttribute('src'));
+      await klick('Abbrechen');
+    }
+    if (ordner && new Set(bilder).size !== 1) bilder.forEach((b, i) => writeFileSync(`${ordner}/verrat-${wo}-${i}.jpg`, Buffer.from(b.split(',')[1], 'base64')));
+    if (new Set(bilder).size !== 1) fehler.push(`${wo}: Das Bildschirmfoto verrät, welcher Partei man sich nah fühlt`);
+  };
   await seite.goto('http://127.0.0.1:' + port + '/');
   await seite.getByRole('button', { name: 'Neues Spiel' }).waitFor({ timeout: 40000 });
   await bild('01-start');
@@ -91,6 +111,8 @@ try {
     if ((await anruf.count()) !== (tag === 7 ? 1 : 0)) fehler.push(`${schritt}: Anruf ${tag === 7 ? 'fehlt' : 'kommt zu früh oder noch einmal'}`);
     if (tag === 7) {
       await bild('70-anruf');
+      // Wer anruft und was er sagt, hängt an der Partei
+      if (await seite.locator('.anruf :is(.links, .lage, .satz, .wahl):not(.privat)').count()) fehler.push('Der Anruf ist auf dem Bildschirmfoto zu lesen');
       await seite.locator('.anruf .wahl', { hasText: 'Amt annehmen' }).click();
       await seite.waitForTimeout(stufe === 'sparsam' ? 200 : 1800);
       if (!(await seite.locator('.gebiete .an').innerText()).startsWith('Sachsen-Anhalt')) fehler.push('Nach der Zusage steht man nicht in Magdeburg');
@@ -142,6 +164,9 @@ try {
       const handy = await gespeichert('auto'), geister = handy.weg.filter((x) => !handy.gelesen.includes(x));
       if (getippt < 2) fehler.push(`Nur ${getippt} Meldungen je App zum Wegtippen, die Probe sagt nichts`);
       if (geister.length) fehler.push(`Weggetippt, aber noch ungelesen: ${geister.join()}`);
+      await seite.locator('.apps button', { hasText: 'Umfragen' }).click();
+      await parteiGeheim('Umfragen am Handy');
+      await klick('Zurück');
       // Gibt es in einer App nichts zu entscheiden, ist ein Klick daneben „Zurück“. Beim Springen gibt es etwas, da nicht
       const zurueck = seite.getByRole('button', { name: 'Zurück', exact: true });
       for (const [app, geht] of [['Klima', true], ['Kalender', true], ['Springen', false]]) {
@@ -433,6 +458,7 @@ try {
   await klick('Was hast du bewirkt?');
   await bild('91-gruende');
   if (!(await seite.locator('.ende .grund').count())) fehler.push('Keine Gründe am Wahlabend');
+  await parteiGeheim('Wahlabend');
   // Zettel: ohne Konto abschicken, mit Bild vom ganzen Bildschirm. Ohne eingebauten Dienst bleibt die Datei
   await klick('Sag uns, was nervt');
   const foto = seite.locator('.foto img');

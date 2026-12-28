@@ -2,6 +2,7 @@
 
 ## 0.1.0 (in Arbeit)
 - Rückmeldung ohne Konto: Der gelbe Zettel geht mit einem Klick ab, das Bildschirmfoto zeigt alles, was zu sehen war, und lässt sich abwählen. Kommt er nicht an, bleibt der Text stehen
+- Das Bildschirmfoto verrät nicht, welcher Partei man sich nah fühlt. Der Browsertest vergleicht dafür Bilder mit verschiedenen Parteien
 - Der gelbe Zettel ist jetzt immer erreichbar. Mitten in Gesprächen, in der Sendung und bei Anrufen lag bisher etwas darüber
 - Handy: Gibt es in einer App nichts mehr zu entscheiden, geht jeder Klick daneben zurück (Rückmeldung Nr. 2)
 - Die Startseite nennt die Nummer der Fassung

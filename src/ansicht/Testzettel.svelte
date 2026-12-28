@@ -60,7 +60,7 @@
       <button type="button" class="knopf hell" onclick={zu}>Abbrechen</button>
       {#if DIENST || REPO}<button type="button" class="datei" disabled={!text.trim()} onclick={sichere}>Als Datei speichern</button>{/if}
     </div>
-    <p class="klein">{#if DIENST}Dein Text steht danach öffentlich auf GitHub, ohne deinen Namen. Das Bild sehen nur die Bastler, nach 90 Tagen ist es gelöscht. Schreib nichts Privates hinein.
+    <p class="klein">{#if DIENST}Dein Text steht danach öffentlich auf GitHub, ohne deinen Namen. Das Bild sehen nur die Bastler, nach 90 Tagen ist es gelöscht. Schreib nichts Privates hinein.{lager.z?.amt && mitBild ? ' Welcher Partei du dich nah fühlst, ist auf dem Bild nicht zu sehen, dein Amt schon.' : ''}
       {:else if REPO}Dein Text öffnet sich auf GitHub als fertiger Eintrag, abschicken musst du ihn selbst. Du brauchst dafür ein kostenloses Konto, und der Eintrag ist öffentlich. Das Bild kommt nur in die Datei.
       {:else}Der Zettel landet als Datei mit Text, Bild und Spielstand auf deinem Rechner. Nichts wird verschickt.{lager.z?.amt ? ` ${AMT_HINWEIS}` : ''}{/if}</p>
   </form>

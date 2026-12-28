@@ -55,7 +55,7 @@
         {#each PARTEIEN.filter((p) => x.w.werte[p] || x.echt[p]) as p (p)}
           <div class={['zeile', { mein: p === mein }]}><span>{lager.partei(p)}</span><i><u style:width="{x.w.werte[p] / 4.3}%" style:background={PARTEI_FARBE[p]}></u><s style:left="{x.echt[p] / 4.3}%"></s></i><b>{prozent(x.w.werte[p])}</b><span class="klein">{prozent(x.echt[p])}</span></div>
         {/each}
-        {#if mein && (x.w.werte[mein] || x.echt[mein])}<p class="deine">Deine Partei, {lager.partei(mein)}: {gegenEcht(x.w.werte[mein] - x.echt[mein])}</p>{/if}
+        {#if mein && (x.w.werte[mein] || x.echt[mein])}<p class="deine privat">Deine Partei, {lager.partei(mein)}: {gegenEcht(x.w.werte[mein] - x.echt[mein])}</p>{/if}
         <p><b>Es regiert:</b> {regiert(x.w.regierung)}</p>
         {#if anders(x.w, x.r)}<p class="klein">In echt: {regiert(x.r)}</p>{/if}
         <p class="klein">Echte Zahlen: <a href={x.q.link} target="_blank" rel="noopener noreferrer">{x.q.herausgeber}, {x.q.titel}</a>, abgerufen {x.q.abruf}</p>

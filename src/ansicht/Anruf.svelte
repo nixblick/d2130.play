@@ -29,13 +29,13 @@
 
 <div class="schleier">
   <div class="blatt anruf" role="dialog" aria-label="Das Telefon klingelt" {@attach falle}>
-    <div class="links"><div class="fig"><Figur name={WER[an.wer]} farbe="#b0402c" /></div><b>{WER[an.wer]}</b><small>Magdeburg, 7:40 Uhr</small></div>
+    <div class="links privat"><div class="fig"><Figur name={WER[an.wer]} farbe="#b0402c" /></div><b>{WER[an.wer]}</b><small>Magdeburg, 7:40 Uhr</small></div>
     <div class="rechts">
       <h2>Das Telefon klingelt</h2>
-      <p class="lage">{lage}</p>
-      <p class="satz">{satz}</p>
+      <p class="lage privat">{lage}</p>
+      <p class="satz privat">{satz}</p>
       {#each an.aemter as a (a)}
-        <button class="wahl" onclick={() => nimm(a)}><b>{KNOPF[a]}</b>{#if a !== 'frei'}<em>{AMT_NAME[a]}</em>{/if}<small>{AMT_TEXT[a]}</small></button>
+        <button class="wahl privat" onclick={() => nimm(a)}><b>{KNOPF[a]}</b>{#if a !== 'frei'}<em>{AMT_NAME[a]}</em>{/if}<small>{AMT_TEXT[a]}</small></button>
       {/each}
       <p class="klein">Das Amt gilt nur in Sachsen-Anhalt. In Berlin und Stuttgart bleibst du, wer du warst. Zurücktreten geht jeden Morgen, oben unter „Rolle wechseln“. Der Anruf ist erfunden.</p>
     </div>

@@ -32,7 +32,7 @@ function kopie(): HTMLElement {
     // Beides steht nur im laufenden Dokument, nicht in der Kopie
     if (o instanceof HTMLInputElement && o.checked) e.setAttribute('checked', '');
     if (o.scrollTop && e.firstElementChild) (e.firstElementChild as HTMLElement).style.marginTop = `-${o.scrollTop}px`;
-    // Welcher Partei man sich nah fühlt, geht niemanden etwas an
+    // Welcher Partei man sich nah fühlt, geht niemanden etwas an. Was sie sonst verrät, trägt die Klasse „privat“
     e.classList.remove('mein');
   });
   k.querySelectorAll('canvas, script, .nicht-im-bild').forEach((e) => e.remove());
@@ -51,7 +51,7 @@ export async function bildschirmfoto(tisch: string | undefined): Promise<string 
     s.fillRect(0, 0, b, h);
     if (tisch) s.drawImage(await lade(tisch), 0, 0, b, h);
     const regeln = document.createElement('style');
-    regeln.textContent = `${await stil()}\nbody { background: none !important; width: ${b}px; height: ${h}px; }\n*, *::before, *::after { animation: none !important; transition: none !important; }`;
+    regeln.textContent = `${await stil()}\nbody { background: none !important; width: ${b}px; height: ${h}px; }\n.privat { display: none !important; }\n*, *::before, *::after { animation: none !important; transition: none !important; }`;
     oben.prepend(regeln);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${b}" height="${h}" style="${wurzel.style.cssText.replace(/"/g, "'")};font-size:${getComputedStyle(wurzel).fontSize}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(oben)}</foreignObject></svg>`;
     s.drawImage(await lade(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`), 0, 0, b, h);
