@@ -1,0 +1,540 @@
+// Spielt den Testmonat im echten Browser einmal durch und legt Bilder ab.
+// Aufruf: node scripts/durchspielen.mjs [Bilderordner] [stufe]
+import { mkdirSync, readFileSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+
+const ordner = process.argv[2];
+const stufe = process.argv[3] ?? 'sparsam';
+// FENSTER=1366x768 PORT=5138: anderes Fenster, eigener Port, so laufen mehrere zugleich
+const [breite, hoehe] = (process.env.FENSTER ?? '1600x1000').split('x').map(Number);
+const port = Number(process.env.PORT ?? 5139);
+// BAUSTEINE=aus: alles abgeschaltet, was in src/bausteine.ts steht. So bleibt auch der ungenutzte Code heil
+const mit = process.env.BAUSTEINE !== 'aus';
+if (ordner) mkdirSync(ordner, { recursive: true });
+const server = await preview({ preview: { port, strictPort: true, host: '127.0.0.1' }, logLevel: 'error' });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium-browser',
+  args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'],
+});
+const fehler = [];
+let schritt = 'Start';
+let sendungen = 0, wahr = 0, vorher = 0;
+try {
+  const seite = await browser.newPage({ viewport: { width: breite, height: hoehe } });
+  seite.setDefaultTimeout(8000);
+  seite.on('pageerror', (e) => fehler.push(`${schritt}: ${e.message}`));
+  seite.on('console', (m) => m.type() === 'error' && fehler.push(`${schritt}: ${m.text()}`));
+  seite.on('request', (r) => !r.url().startsWith(`http://127.0.0.1:${port}/`) && !/^(data|blob):/.test(r.url()) && fehler.push(`fremde Adresse: ${r.url()}`));
+  await seite.addInitScript(([s, b]) => localStorage.setItem('game-d2130-einstellungen', localStorage.getItem('game-d2130-einstellungen') ?? JSON.stringify({ stufe: s, wenigerBewegung: s === 'sparsam', namen: { schwarz: 'Schwarzer Peter' }, bausteine: b })), [stufe, mit ? {} : { danach: false, nadeln: false, tischblick: false, einstieg: false }]);
+  // Was der Browser gespeichert hat, je Platz
+  const gespeichert = (platz) => seite.evaluate((p) => new Promise((gut) => {
+    const a = indexedDB.open('game-d2130');
+    a.onsuccess = () => { const q = a.result.transaction('staende').objectStore('staende').get(p); q.onsuccess = () => { a.result.close(); gut(q.result ?? null); }; };
+  }), platz);
+  // Mit Zehnteln, damit auch kleine Unterschiede auffallen
+  const werte = async () => (await seite.locator('.level button:not(.ton)').evaluateAll((l) => l.map((b) => b.title.split(' ')[0]))).join() + (await seite.locator('.level .ton').innerText());
+  const bild = async (n) => {
+    // Nichts darf aus dem Fenster ragen oder abgeschnitten sein.
+    const raus = await seite.evaluate(() => [...document.querySelectorAll('.zettel,.plan,.dialog,.handy,.level,.abend,.ende,.du,.geraet,header,.schalter,.voll')].filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width && (r.left < -12 || r.top < -12 || r.right > innerWidth + 12 || r.bottom > innerHeight + 12) && !e.closest('.inhalt');
+    }).map((e) => e.className));
+    // Die Leisten oben dürfen sich nicht überdecken.
+    const quer = await seite.evaluate(() => {
+      const l = [...document.querySelectorAll('header > *,.level,.filter,section.land,.legende,.abend,.zettel,.plan')].map((e) => [e.className || 'header', e.getBoundingClientRect()]);
+      return l.flatMap(([n, a], i) => l.slice(i + 1).filter(([, b]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map(([m]) => `${n} / ${m}`));
+    });
+    if (quer.length) fehler.push(`${schritt}: überdeckt sich: ${quer}`);
+    if (raus.length) fehler.push(`${schritt}: ragt hinaus: ${raus}`);
+    if (ordner) await seite.screenshot({ path: `${ordner}/${n}.jpg`, quality: 82, type: 'jpeg' });
+  };
+  const klick = (n, o = {}) => seite.getByRole('button', { name: n, exact: true, ...o }).first().click();
+  await seite.goto('http://127.0.0.1:' + port + '/');
+  await seite.getByRole('button', { name: 'Neues Spiel' }).waitFor({ timeout: 40000 });
+  await bild('01-start');
+  await klick('Neues Spiel');
+  await bild('01-rolle');
+  await seite.getByRole('button', { name: /^Mensch ohne Amt/ }).click();
+  await bild('01-partei');
+  if ((await seite.locator('.parteien button').count()) !== 6) fehler.push('Frage nach der Partei fehlt');
+  await klick('Kompromisspartei');
+  await bild('01-tempo');
+  await klick('Los geht’s');
+  await bild('02-morgen');
+  for (let tag = 1; tag <= 9; tag++) {
+    schritt = `Tag ${tag}`;
+    const aus = seite.getByRole('button', { name: /^(Und jetzt der Krimi|Fernseher aus)$/ });
+    if (await aus.count()) {
+      sendungen++;
+      await bild(`${tag}0-sendung`);
+      await aus.click();
+    }
+    const an = seite.getByRole('button', { name: /^(An den Tisch|Weiter)$/ });
+    if (await an.count()) {
+      if (tag > 1) await bild(`${tag}0-ereignis`);
+      await an.click();
+    }
+    // Am Morgen nach der Wahl in Sachsen-Anhalt klingelt das Telefon, und zwar nur dann
+    const anruf = seite.getByRole('dialog', { name: 'Das Telefon klingelt' });
+    if ((await anruf.count()) !== (tag === 7 ? 1 : 0)) fehler.push(`${schritt}: Anruf ${tag === 7 ? 'fehlt' : 'kommt zu früh oder noch einmal'}`);
+    if (tag === 7) {
+      await bild('70-anruf');
+      await seite.locator('.anruf .wahl', { hasText: 'Amt annehmen' }).click();
+      await seite.waitForTimeout(stufe === 'sparsam' ? 200 : 1800);
+      if (!(await seite.locator('.gebiete .an').innerText()).startsWith('Sachsen-Anhalt')) fehler.push('Nach der Zusage steht man nicht in Magdeburg');
+      if (!(await seite.locator('header .rolle').innerText()).includes('Landesregierung')) fehler.push('Das Amt steht nicht oben');
+      if (!(await seite.locator('.du').innerText()).includes('Rückhalt')) fehler.push('Rückhalt fehlt oben');
+      const imAmt = (await seite.locator('.zettel .z > b').allInnerTexts()).join();
+      if (!imAmt.includes('Zwei Fassungen vom ersten Abend')) fehler.push('Fragen fürs Amt fehlen');
+      await bild('71-amt');
+      // Neu laden: Das Amt bleibt, das Telefon schweigt
+      await seite.waitForTimeout(300);
+      await seite.reload();
+      await seite.getByRole('button', { name: /^Weiterspielen/ }).click({ timeout: 40000 });
+      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Weiter)$/]) {
+        const k = seite.getByRole('button', { name: n });
+        if (await k.count()) await k.click();
+      }
+      if (await anruf.count()) fehler.push('Nach dem Neuladen klingelt es noch einmal');
+      // Zurücktreten und wieder zusagen
+      await seite.locator('.gebiete button').nth(2).click();
+      await seite.locator('.rolle > button').click();
+      await bild('72-rollenwahl');
+      await klick('Kein Amt');
+      if ((await seite.locator('.zettel .z > b').allInnerTexts()).join() === imAmt) fehler.push('Nach dem Rücktritt stehen noch die Fragen des Amts da');
+      await seite.locator('.rolle > button').click();
+      await klick('Landesregierung');
+    }
+    if (tag === 6) {
+      // Rückt beim Wegtippen eine Meldung nach, die vorher nicht zu sehen war, gilt auch sie danach als gelesen
+      let getippt = 0; // die meisten auf einmal in einer App
+      await seite.waitForTimeout(300);
+      await seite.reload();
+      await seite.getByRole('button', { name: /^Weiterspielen/ }).click({ timeout: 40000 });
+      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Weiter)$/]) {
+        const k = seite.getByRole('button', { name: n });
+        if (await k.count()) await k.click();
+      }
+      // Winziges Handy, damit sicher etwas unter dem Rand liegt
+      const eng = await seite.addStyleTag({ content: '.inhalt { flex: none !important; height: 5.5rem !important; }' });
+      for (const nr of [0, 3, 4]) {
+        await seite.locator('.apps button').nth(nr).click({ force: true });
+        const karten = seite.locator('.inhalt > button.n.voll');
+        const viele = await karten.count();
+        getippt = Math.max(getippt, viele);
+        for (let n = viele; n > 0; n--) await karten.first().evaluate((k) => k.click());
+        await klick('Zurück');
+      }
+      await eng.evaluate((s) => s.remove());
+      await seite.waitForTimeout(200);
+      const handy = await gespeichert('auto'), geister = handy.weg.filter((x) => !handy.gelesen.includes(x));
+      if (getippt < 2) fehler.push(`Nur ${getippt} Meldungen je App zum Wegtippen, die Probe sagt nichts`);
+      if (geister.length) fehler.push(`Weggetippt, aber noch ungelesen: ${geister.join()}`);
+    }
+    // Links stehen nur Fragen aus dem Gebiet, das man gerade ansieht
+    const zettel = seite.locator('.zettel .z'), titel = () => seite.locator('.zettel .z > b').allInnerTexts();
+    const reiter = (n) => seite.locator('.gebiete button', { hasText: n });
+    if ((await zettel.count()) < 3) fehler.push(`${schritt}: nur ${await zettel.count()} Fragen in dieser Ansicht`);
+    if (Number(await seite.locator('.gebiete .an b').innerText()) !== (await zettel.count())) fehler.push(`${schritt}: Zahl am Reiter stimmt nicht`);
+    if (tag === 1) {
+      const bund = await titel();
+      // Klick auf die Landeshauptstadt auf der Karte
+      for (const [stadt, land] of [['Stuttgart', 'Baden-Württemberg'], ['Magdeburg', 'Sachsen-Anhalt']]) {
+        await seite.locator('.haupt', { hasText: stadt }).click();
+        await seite.waitForTimeout(stufe === 'sparsam' ? 200 : 1800);
+        if (!(await seite.locator('.gebiete .an').innerText()).startsWith(land)) fehler.push(`Klick auf ${stadt} öffnet nicht ${land}`);
+        if ((await titel()).some((t) => bund.includes(t))) fehler.push(`${land} zeigt Fragen aus Berlin`);
+        await bild(`10-ansicht-${stadt}`);
+        await reiter('Deutschland').click();
+        await seite.waitForTimeout(stufe === 'sparsam' ? 200 : 1800);
+      }
+      if ((await titel()).join() !== bund.join()) fehler.push('Zurück in Berlin stehen andere Fragen da');
+      if (mit) {
+        // Stecknadel: erst zeigen, was dort wartet, dann in den Plan und wieder heraus
+        await seite.locator('.nadel').first().click();
+        const karte = seite.locator('.nadelkarte');
+        if ((await karte.locator('.t').count()) !== bund.length) fehler.push('An der Stecknadel fehlen Fragen');
+        await bild('13-stecknadel');
+        const quer = await seite.evaluate(() => {
+          const a = document.querySelector('.nadelkarte').getBoundingClientRect();
+          return [...document.querySelectorAll('.zettel,.plan,.level,.handy,header > *')].filter((e) => { const b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }).map((e) => e.className);
+        });
+        if (quer.length) fehler.push(`Karte an der Stecknadel liegt auf: ${quer}`);
+        await karte.getByRole('button', { name: 'In den Plan' }).first().click();
+        if ((await seite.locator('.plan .voll').count()) !== 1) fehler.push('Die Stecknadel legt nichts in den Plan');
+        await karte.getByRole('button', { name: 'Herausnehmen' }).click();
+        if (await seite.locator('.plan .voll').count()) fehler.push('Die Stecknadel nimmt nichts heraus');
+        await seite.keyboard.press('Escape');
+        if (await karte.count()) fehler.push('Karte an der Stecknadel geht mit Escape nicht zu');
+        // Gebiet wechseln und zurück: Die Karte darf nicht von selbst wieder aufgehen
+        await seite.locator('.nadel').first().click();
+        await reiter('Baden').click();
+        await reiter('Deutschland').click();
+        await seite.waitForTimeout(200);
+        if (await karte.count()) fehler.push('Karte an der Stecknadel geht von selbst wieder auf');
+      } else if (await seite.locator('.nadel').count()) fehler.push('Baustein „nadeln“ ist aus und trotzdem da');
+      // Angetippte Meldungen gelten als gelesen und verschwinden vom Startbildschirm, auch nach dem Neuladen
+      const erste = seite.locator('.neue .n').first(), text = await erste.innerText();
+      await erste.click();
+      // Was eine Antwort braucht, bleibt in der App stehen, nach Antwort und Antippen ist es weg
+      const offen = seite.locator('.inhalt > .n.voll').filter({ has: seite.locator('.wahl') }).first();
+      if (!(await offen.count())) fehler.push('Offene Nachricht fehlt in der App');
+      await offen.locator('.wahl button').first().click();
+      const vorher = await seite.locator('.inhalt > button.n.voll').count();
+      await seite.locator('.inhalt > button.n.voll').first().click();
+      if ((await seite.locator('.inhalt > button.n.voll').count()) !== vorher - 1) fehler.push('Antippen räumt die gelesene Nachricht nicht weg');
+      await klick('Zurück');
+      await seite.locator('.apps button').nth(0).click();
+      if (await seite.locator('.inhalt > button.n.voll').count()) fehler.push('Gelesene Nachrichten stehen nach „Zurück“ noch in der App');
+      await klick('Zurück');
+      if ((await seite.locator('.neue').innerText()).includes(text)) fehler.push('Gelesene Meldung steht noch auf dem Startbildschirm');
+      await seite.waitForTimeout(200);
+      if (!(await gespeichert('auto'))?.gelesen?.includes('n01')) fehler.push('Gelesen wird nicht gemerkt');
+      // Auf Platz 5 sichern. Was später gelesen wird, darf diesen Stand nicht verändern
+      await klick('Menü');
+      await seite.locator('.platz', { hasText: 'Platz 5' }).getByRole('button', { name: 'Speichern' }).click();
+      // Der Fokus bleibt im Fenster, auch nach vielen Tabs
+      for (let i = 0; i < 25; i++) await seite.keyboard.press('Tab');
+      if (!(await seite.evaluate(() => !!document.activeElement?.closest('[role=dialog]')))) fehler.push('Tab verlässt das offene Fenster');
+      // Auch nach einem Klick daneben
+      await seite.mouse.click(3, 3);
+      await seite.keyboard.press('Shift+Tab');
+      if (!(await seite.evaluate(() => !!document.activeElement?.closest('[role=dialog]')))) fehler.push('Nach einem Klick daneben verlässt Tab das offene Fenster');
+      await klick('Zurück ins Spiel');
+      // einmal wirklich ziehen
+      const v = await zettel.nth(2).boundingBox(), n = await seite.locator('[data-platz="0"]').boundingBox();
+      await seite.mouse.move(v.x + 60, v.y + 15);
+      await seite.mouse.down();
+      await seite.mouse.move(v.x + 200, v.y + 200, { steps: 4 });
+      await seite.mouse.move(n.x + 60, n.y + 50, { steps: 4 });
+      await seite.mouse.up();
+      if ((await seite.locator('.plan .voll').count()) !== 1) fehler.push('Ziehen legt keinen Zettel in den Plan');
+    } else {
+      // reihum durch die drei Ansichten, nach der Wahl vor allem im Amt
+      await seite.locator('.gebiete button').nth(tag > 6 ? (tag === 8 ? 0 : 2) : tag % 3).click();
+      await seite.waitForTimeout(stufe === 'sparsam' ? 200 : 1800);
+    }
+    // Die Presse-Wahl vom Vortag gilt weiter
+    const jaAn = await seite.locator('.presse button').first().getAttribute('aria-pressed');
+    if (tag > 1 && jaAn !== String((tag - 1) % 2 === 1)) fehler.push(`${schritt}: Presse-Wahl vom Vortag vergessen`);
+    await klick(tag % 2 ? 'Ja' : 'Nein');
+    if (tag === 8 && (await seite.locator('header .rolle').innerText()).includes('Landesregierung')) fehler.push('Im Bund steht das Landesamt da');
+    // Was zur Presse-Wahl nicht passt, lässt sich nicht einplanen
+    const zu = seite.locator('.zettel .z.zu:not(.drin)'), planVoll = seite.locator('.plan .voll');
+    if (await zu.count()) {
+      const vorher = await planVoll.count();
+      await zu.first().click();
+      if ((await planVoll.count()) !== vorher) fehler.push(`${schritt}: Termin trotz falscher Presse-Wahl geplant`);
+    }
+    const da = seite.locator('.zettel .z:not(.zu):not(.drin)');
+    while ((await planVoll.count()) < 2 && (await da.count())) await da.nth(tag % (await da.count())).click();
+    if (tag !== 3) await seite.locator('.privat button').first().click();
+    if (tag === 1 || tag === 6) {
+      for (const f of tag === 1 ? ['Arbeitslosigkeit', 'Solarstrom', 'Wer regiert'] : ['Wer regiert']) {
+        await klick(f);
+        await seite.waitForTimeout(150);
+        await bild(`${tag}1-filter-${f.replaceAll(' ', '')}`);
+        if ((await seite.locator('.ebene .land:visible').count()) !== 16) fehler.push(`Filter ${f}: nicht alle 16 Länder beschriftet`);
+      }
+      const schild = seite.locator('.ebene .land', { hasText: 'Bayern' });
+      const by = await schild.boundingBox();
+      await schild.click();
+      if (!(await seite.locator('section.land').innerText()).includes('3,8 %')) fehler.push('Landeskarte Bayern zeigt die Werte nicht');
+      await klick('Landschaft');
+      await seite.locator('.apps button').nth(1).click();
+      await seite.getByRole('button', { name: /^Sachsen-Anhalt/ }).last().click();
+      await seite.waitForTimeout(stufe === 'sparsam' ? 200 : 1800);
+      await bild(`${tag}1-land`);
+      if (!(await seite.locator('section.land').innerText()).includes('11,6 %')) fehler.push('Landeskarte Sachsen-Anhalt fehlt nach dem Springen');
+      await seite.getByRole('button', { name: /^Ganz Deutschland/ }).click();
+      await klick('Zurück');
+      await seite.waitForTimeout(stufe === 'sparsam' ? 100 : 1700);
+      // Ein Klick mitten in Bayern öffnet Bayern
+      await seite.mouse.click(by.x + by.width / 2, by.y + by.height + 8);
+      const land = await seite.locator('section.land h2').innerText().catch(() => 'nichts');
+      if (land !== 'Bayern') fehler.push(`Klick auf Bayern öffnet: ${land}`);
+      await klick('Landeskarte schließen');
+    }
+    await bild(`${tag}1-plan`);
+    await klick('Tag beginnen');
+    if (tag === 3) {
+      // Auch mitten am Tag darf ein Neuladen nichts kosten: erstes Gespräch führen, neu laden, weiterspielen
+      await seite.locator('.dialog .antwort:not(:disabled)').first().click();
+      await klick('Weiter');
+      const vor = await seite.locator('.dialog').innerText(), stand = await werte();
+      await seite.waitForTimeout(300);
+      await seite.reload();
+      await seite.getByRole('button', { name: /^Weiterspielen/ }).click({ timeout: 40000 });
+      const nach = await seite.locator('.dialog').innerText();
+      if (nach !== vor) fehler.push(`Neuladen am Tag verliert das Gespräch: „${vor}“ wird „${nach}“`);
+      if ((await werte()) !== stand) fehler.push('Neuladen am Tag ändert den Punktestand');
+    }
+    if (tag === 5) {
+      // Wer schnell weiterklickt, sieht die Änderung am Level trotzdem nur kurz
+      await seite.locator('.dialog .antwort:not(:disabled)', { hasText: 'Mit den Betrieben Freistellung' }).first().click();
+      await seite.locator('.level .neu').first().waitFor({ timeout: 2000 }).catch(() => fehler.push('Änderung am Level blitzt nicht auf'));
+      await klick('Weiter');
+      await seite.waitForTimeout(4300);
+      if (await seite.locator('.level .neu').count()) fehler.push('Änderung am Level bleibt stehen');
+    }
+    for (let i = 0; i < 12; i++) {
+      const antwort = seite.locator('.dialog .antwort:not(:disabled)');
+      if (await antwort.count()) {
+        if (i < 2) await bild(`${tag}2-gespraech${i}`);
+        // Vor der Antwort steht je nach Baustein nur, was sie dich selbst kostet, oder alles
+        if (/Demokratie|Zusammenhalt|Finanzen|Wahl (Baden|Sachsen)/.test((await seite.locator('.dialog .antwort .w').allInnerTexts()).join())) vorher++;
+        await antwort.nth(i % (await antwort.count())).click();
+      } else if (await seite.locator('.dialog').count()) {
+        if (await seite.locator('.dialog .knopf').count() && await seite.locator('.dialog .art').count()) wahr += await seite.locator('.dialog .wahr').count();
+        if (i < 3) await bild(`${tag}3-ergebnis${i}`);
+        if ((await seite.locator('.dialog .art').count()) && mit) {
+          const frei = await seite.evaluate(() => {
+            const d = document.querySelector('.dialog').getBoundingClientRect(), k = document.querySelector('.dialog .knopf').getBoundingClientRect();
+            return !document.querySelector('.dunkel:not(.handy *)') && d.top > innerHeight * 0.45 && k.bottom <= d.bottom && k.bottom <= innerHeight;
+          });
+          if (tag === 3) {
+            // Der Tisch ist frei, aber der Blick bleibt am Ort, und die Wirklichkeit wartet bis nach dem Termin
+            const kamera = () => seite.evaluate(() => JSON.stringify(window.__tisch.ist) + JSON.stringify(window.__tisch.flug?.nach ?? null));
+            await seite.waitForTimeout(300);
+            const wo = await kamera();
+            for (const [x, y] of [[0.2, 0.4], [0.35, 0.35], [0.5, 0.4], [0.45, 0.5]]) await seite.mouse.click(breite * x, hoehe * y);
+            await seite.waitForTimeout(300);
+            if ((await kamera()) !== wo) fehler.push('Klick auf die Karte reißt den Blick aus dem Termin');
+            if (!(await seite.getByRole('button', { name: 'Wirklichkeit' }).isDisabled())) fehler.push('Wirklichkeit lässt sich mitten im Termin einschalten');
+          }
+          if (!frei) fehler.push(`${schritt}: Nach der Antwort ist der Tisch verstellt oder „Weiter“ nicht zu sehen`);
+        }
+        // Weiter geht es auch mit der Eingabetaste
+        if (tag % 2) await seite.keyboard.press('Enter');
+        else await klick('Weiter');
+      } else break;
+    }
+    if (tag === 2) {
+      await seite.locator('.apps button').nth(0).click();
+      await seite.locator('.faden').first().click();
+      await bild('24-abend-nachrichten');
+      await seite.locator('.n:has(.faden) .wahl button:not(:disabled)').first().click();
+      await klick('Zurück');
+      await seite.locator('.apps button').nth(4).click();
+      await seite.locator('.post .wahl button').first().click();
+      await bild('25-abend-posten');
+      await klick('Zurück');
+    } else await seite.getByRole('switch').click();
+    await seite.waitForTimeout(stufe === 'sparsam' ? 100 : 2600);
+    // „Schlafen gehen“ bleibt ohne Scrollen sichtbar, auch nach einem langen Tag und ganz nach unten gescrollt
+    for (const unten of [false, true]) {
+      const da = await seite.evaluate((u) => {
+        const p = document.querySelector('.abend');
+        p.scrollTop = u ? p.scrollHeight : 0;
+        const r = p.getBoundingClientRect(), k = p.querySelector('.oben .knopf').getBoundingClientRect();
+        return k.top >= r.top && k.bottom <= r.bottom;
+      }, unten);
+      if (!da) fehler.push(`${schritt}: „Schlafen gehen“ ist nicht zu sehen`);
+    }
+    await seite.evaluate(() => (document.querySelector('.abend').scrollTop = 0));
+    await bild(`${tag}5-abend`);
+    await klick('Schlafen gehen');
+    if (tag === 2) {
+      // Neu laden und weiterspielen muss denselben Stand ergeben.
+      const vor = await werte();
+      await seite.waitForTimeout(300);
+      await seite.reload();
+      await seite.getByRole('button', { name: /^Weiterspielen/ }).click({ timeout: 40000 });
+      if ((await werte()) !== vor) fehler.push('Nach dem Laden stehen andere Werte da');
+      for (const n of ['springen', 'kalender', 'umfragen', 'notizen', 'klima']) {
+        await seite.locator('.apps button').nth(['nachrichten', 'springen', 'kalender', 'schlagzeilen', 'kurzvideos', 'umfragen', 'notizen', 'klima'].indexOf(n)).click({ force: true });
+        await seite.locator('.kopf h2').waitFor();
+        await bild(`26-app-${n}`);
+        await klick('Zurück');
+      }
+    }
+    if (tag === 3) {
+      // Grafik und Rolle mitten im Spiel wechseln, der Plan bleibt liegen
+      const k = seite.getByRole('button', { name: /^(An den Tisch|Weiter)$/ });
+      if (await k.count()) await k.click();
+      await seite.locator('.zettel .z:not(.zu)').first().click();
+      for (const s of stufe === 'sparsam' ? ['mittel', 'sparsam'] : ['mittel', stufe]) {
+        await klick('Menü');
+        await seite.locator('select').first().selectOption(s);
+        await seite.locator('.laedt').waitFor();
+        await seite.locator('.laedt').waitFor({ state: 'detached', timeout: 20000 });
+        await klick('Zurück ins Spiel');
+      }
+      if ((await seite.locator('canvas').count()) !== 1 || (await seite.locator('.plan .voll').count()) !== 1) fehler.push('Grafikwechsel verliert Tisch oder Plan');
+      const vorher = (await seite.locator('.zettel .z > b').allInnerTexts()).join();
+      await seite.locator('.rolle > button').click();
+      await seite.locator('.rolle .wahl button', { hasText: 'Gewerkschaft' }).click();
+      if ((await seite.locator('.zettel .z > b').allInnerTexts()).join() === vorher) fehler.push('Andere Rolle, gleiche Fragen');
+      // Was die neue Rolle nicht kann, fällt aus dem Plan
+      if (await seite.locator('.plan .voll').count()) await seite.locator('.plan .voll').first().click();
+    }
+    if (tag === 4) {
+      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Weiter)$/]) {
+        const k = seite.getByRole('button', { name: n });
+        if (!(await k.count())) continue;
+        if (n.source.includes('Krimi')) {
+          sendungen++;
+          await bild('45-sendung');
+        }
+        await k.click();
+      }
+      await klick('Menü');
+      const menue = seite.getByRole('dialog', { name: 'Einstellungen und Spielstände' });
+      // Speichern und wieder laden, mit Handyarbeit und Beitrag im Spielstand
+      const vor = await werte();
+      await menue.locator('.platz').nth(1).getByRole('button', { name: 'Speichern' }).click();
+      await menue.locator('.platz').nth(1).getByRole('button', { name: 'Laden' }).click();
+      await menue.waitFor({ state: 'detached' });
+      if ((await werte()) !== vor) fehler.push('Platz 1 lädt andere Werte');
+      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Weiter)$/]) {
+        const k = seite.getByRole('button', { name: n });
+        if (await k.count()) await k.click();
+      }
+      await klick('Menü');
+      await bild('46-einstellungen');
+      await klick('Zurück ins Spiel');
+      await seite.locator('.level button').first().click();
+      await bild('47-akte');
+      await klick('Akte schließen');
+      await klick('Wirklichkeit');
+      await bild('48-wirklichkeit');
+      await klick('Dein Versuch');
+    }
+  }
+  if (sendungen !== 3) fehler.push(`${sendungen} statt 3 Sonntagssendungen`);
+  if (mit ? vorher : !vorher) fehler.push(mit ? 'Folgen fürs Land stehen schon vor der Antwort da' : 'Baustein „danach“ ist aus, aber die Folgen fehlen vor der Antwort');
+  if (!wahr) fehler.push('Nirgends steht, was wirklich geschah');
+  schritt = 'Wahlabend';
+  await seite.locator('.ende h1').waitFor();
+  await bild('90-ende');
+  if (!(await seite.locator('.ende .amt').innerText()).includes('Landesregierung')) fehler.push('Am Wahlabend fehlt das Amt');
+  await klick('Was hast du bewirkt?');
+  await bild('91-gruende');
+  if (!(await seite.locator('.ende .grund').count())) fehler.push('Keine Gründe am Wahlabend');
+  // Der Testzettel nennt die Flächen auf dem Bildschirm, aber nicht, welcher Partei man sich nah fühlt
+  await klick('Sag uns, was nervt');
+  await seite.locator('form textarea').fill('Probe');
+  const [zettel] = await Promise.all([seite.waitForEvent('download'), klick('Zettel speichern')]);
+  const inhalt = readFileSync(await zettel.path(), 'utf8');
+  if (!/ende[^<]*: -?\d+,-?\d+ bis/.test(inhalt)) fehler.push('Testzettel ohne Aufbau des Bildschirms');
+  if (/Kompromisspartei|partei/i.test(inhalt.replace(/base64,[^"]*/, ''))) fehler.push('Testzettel verrät die Partei');
+  // Rückmeldung als Eintrag auf GitHub, wenn beim Bauen ein Repo genannt war. Der Test öffnet die Adresse nie wirklich
+  await klick('Sag uns, was nervt');
+  const github = seite.getByRole('button', { name: 'Auf GitHub öffnen' });
+  if (await github.count()) {
+    await seite.context().route('https://github.com/**', (r) => r.fulfill({ body: 'ok' }));
+    await klick('Das ist gut');
+    await seite.locator('form textarea').fill('Probe & Lob: „Äpfel“\nzweite Zeile');
+    await bild('94-zettel');
+    const [neuesFenster] = await Promise.all([seite.context().waitForEvent('page'), github.click()]);
+    await neuesFenster.waitForURL(/github/);
+    const u = new URL(neuesFenster.url()), text = u.searchParams.get('body') ?? '';
+    if (u.pathname !== '/beispiel/spiel/issues/new' || u.searchParams.get('title') !== 'Lob: Probe & Lob: „Äpfel“' || !text.includes('zweite Zeile') || !text.includes('Rolle ')) fehler.push(`Eintrag für GitHub stimmt nicht: ${u}`);
+    if (/partei|aktionen|Amt/i.test(text)) fehler.push('Der öffentliche Eintrag verrät Partei, Amt oder Spielstand');
+    await neuesFenster.close();
+  } else await klick('Abbrechen');
+  // Nimmt der Browser die Grafik weg, hilft ein Knopf
+  await seite.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await seite.getByRole('button', { name: 'Noch einmal versuchen' }).click();
+  await seite.locator('.ende h1').waitFor({ timeout: 40000 });
+  if ((await seite.locator('canvas').count()) !== 1) fehler.push('Nach dem Verlust der Grafik steht nicht genau ein Tisch da');
+  // Ein beendetes Spiel wird nicht mehr zum Weiterspielen angeboten
+  await seite.reload();
+  await seite.getByRole('button', { name: 'Neues Spiel' }).waitFor({ timeout: 40000 });
+  await bild('92-start-danach');
+  if (await seite.getByRole('button', { name: /^Weiterspielen/ }).count()) fehler.push('Weiterspielen wird nach dem Ende noch angeboten');
+  await klick('Letztes Ergebnis ansehen');
+  await seite.locator('.ende h1').waitFor();
+  // Was am Handy gelesen ist, gehört zum Spielstand: Im neuen Spiel ist alles neu, in Platz 5 bleibt es gelesen
+  schritt = 'Neues Spiel';
+  await seite.reload();
+  await seite.getByRole('button', { name: 'Neues Spiel' }).click({ timeout: 40000 });
+  await seite.getByRole('button', { name: /^Mensch ohne Amt/ }).click();
+  await klick('Kompromisspartei');
+  await klick('Los geht’s');
+  const neu = await seite.locator('.neue .n').first().innerText().catch(() => '');
+  if (!neu) fehler.push('Im neuen Spiel fehlt die erste Nachricht');
+  const heute = seite.getByRole('button', { name: /^(An den Tisch|Weiter)$/ });
+  if (await heute.count()) await heute.click();
+  await klick('Menü');
+  await seite.locator('.platz', { hasText: 'Platz 5' }).getByRole('button', { name: 'Laden' }).click();
+  await seite.waitForTimeout(200);
+  const an5 = seite.getByRole('button', { name: /^(An den Tisch|Weiter)$/ });
+  if (await an5.count()) await an5.click();
+  await seite.locator('.apps button').nth(0).click();
+  await seite.locator('#m-n02').waitFor();
+  if (await seite.locator('.inhalt > #m-n01').count()) fehler.push('Ein neues Spiel macht Gelesenes in anderen Spielständen wieder ungelesen');
+  if (mit) {
+    // Wer zum ersten Mal spielt, sieht am ersten Tag nur das Nötige, danach kommt mehr dazu
+    schritt = 'Einstieg';
+    await seite.reload();
+    await seite.getByRole('button', { name: 'Neues Spiel' }).click({ timeout: 40000 });
+    await seite.getByRole('button', { name: /^Mensch ohne Amt/ }).click();
+    await klick('Kompromisspartei');
+    await seite.getByLabel('Ich kenne das Spiel schon').uncheck();
+    await klick('Los geht’s');
+    await seite.locator('.neu', { hasText: 'Links liegen Fragen' }).waitFor();
+    await klick('An den Tisch');
+    const da = async () => (await Promise.all(['.gebiete', '.filter', '.schalter', '.thermo', '.apps button'].map((s) => seite.locator(s).count()))).join();
+    const rolleZu = () => seite.locator('.rolle > button').isDisabled();
+    if ((await da()) !== '0,0,0,0,1' || !(await rolleZu())) fehler.push(`Erster Tag zeigt zu viel: ${await da()}`);
+    await bild('96-erster-tag');
+    // Einstieg aus, Filter an, Einstieg wieder an: Der Filter darf nicht ohne Schalter stehen bleiben
+    const schalteEinstieg = async () => {
+      await klick('Menü');
+      await seite.getByLabel('Beim ersten Spiel kommt nach und nach mehr dazu').click();
+      await klick('Zurück ins Spiel');
+    };
+    await schalteEinstieg();
+    await klick('Wer regiert');
+    await schalteEinstieg();
+    if (!(await seite.locator('.nadel').count()) || (await da()) !== '0,0,0,0,1') fehler.push('Filter bleibt stehen, obwohl der Einstieg ihn ausblendet');
+    // Nach dem Neuladen am ersten Tag weiter nur Nachrichten
+    await seite.waitForTimeout(200);
+    await seite.reload();
+    await seite.getByRole('button', { name: /^Weiterspielen/ }).click({ timeout: 40000 });
+    await klick('An den Tisch');
+    if ((await seite.locator('.neue').innerText()).includes('Schlagzeilen')) fehler.push('Nach dem Neuladen zeigt der erste Tag Schlagzeilen');
+    for (const [soll, zu] of [['1,1,0,1,8', true], ['1,1,1,1,8', false]]) {
+      await klick('Heute nichts tun');
+      await klick('Schlafen gehen');
+      for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Weiter)$/]) {
+        const k = seite.getByRole('button', { name: n });
+        if (!(await k.count())) continue;
+        if (n.source.includes('Tisch') && !(await seite.locator('.blatt .neu').count())) fehler.push('Morgenblatt sagt nicht, was neu ist');
+        await k.click();
+      }
+      if ((await da()) !== soll || (await rolleZu()) !== zu) fehler.push(`Einstieg: ${await da()} statt ${soll}`);
+    }
+  }
+  // Geht die Grafik schon beim Laden verloren, darf der alte Bau dem neuen nicht dazwischenkommen
+  schritt = 'Verlust beim Laden';
+  let frei, mal = 0;
+  const warte = new Promise((r) => (frei = r));
+  await seite.route('**/karte/hoehe.bin', async (r) => {
+    if (!mal++) await warte;
+    await r.continue();
+  });
+  await seite.reload();
+  await seite.locator('canvas').waitFor();
+  await seite.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  const nochmal = seite.getByRole('button', { name: 'Noch einmal versuchen' });
+  await nochmal.click();
+  // Erst steht der neue Tisch, dann kommt der alte Bau zu spät an
+  await seite.getByRole('button', { name: 'Neues Spiel' }).waitFor({ timeout: 40000 });
+  frei();
+  await seite.waitForTimeout(1500);
+  if ((await seite.locator('canvas').count()) !== 1 || (await nochmal.count()) || mal !== 2 || !(await seite.evaluate(() => window.__tisch.leinwand.isConnected))) fehler.push(`Nach Verlust beim Laden: ${await seite.locator('canvas').count()} Tische, ${mal} Ladeversuche`);
+} catch (e) {
+  fehler.push(`${schritt}: ${e.message.split('\n').slice(0, 4).join(' | ')}`);
+} finally {
+  await browser.close();
+  await new Promise((r) => server.httpServer.close(r));
+}
+if (fehler.length) {
+  console.error('ROT\n' + [...new Set(fehler)].slice(0, 25).join('\n'));
+  process.exit(1);
+}
+console.log('GRÜN: neun Spieltage mit Amt im Browser durchgespielt');
+process.exit(0);

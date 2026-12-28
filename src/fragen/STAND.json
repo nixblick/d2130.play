@@ -1,0 +1,9 @@
+{
+  "version": "0.5.2",
+  "commit": "7ce440c4e16ab465f72624aa62b56da8a520f63b",
+  "summen": {
+    "fragen.json": "3dc4ece36f2f9dc199a584fd13bd0c54d4746ab9a63abc8bfa94f934982909bf",
+    "logik.js": "b47a79578deb50f9f8f69092852946b6d544c24f0545165dbd581dbb7f5804f7",
+    "logik.d.ts": "60c2e5eab68f9998c1e8c2dd0ddb7f9c0d92c86523cf765fd65b9bdfcc38494d"
+  }
+}

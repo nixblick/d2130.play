@@ -1,0 +1,19 @@
+# Einträge aus dem Spiel bekommen ihr Etikett. Der Text des Eintrags wird dabei nie ausgeführt
+name: Zettel
+on:
+  issues:
+    types: [opened]
+permissions:
+  issues: write
+jobs:
+  etikett:
+    if: startsWith(github.event.issue.title, 'Lob:') || startsWith(github.event.issue.title, 'Kritik:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: gh issue edit "$NR" --add-label "$ETIKETT" -R "$REPO"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NR: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+          ETIKETT: ${{ startsWith(github.event.issue.title, 'Lob:') && 'lob' || 'kritik' }}

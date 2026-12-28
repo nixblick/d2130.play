@@ -1,0 +1,68 @@
+# Änderungen
+
+## 0.1.0 (in Arbeit)
+- Gegenprüfung durch eine zweite KI, jeder Befund nachgemessen (`docs/AUSTAUSCH-review.md`):
+  - Per Nachricht Erledigtes wird an späteren leeren Tagen nicht mehr bestraft, Wiederkehrendes lässt sich wieder beantworten, zweite Gesprächsrunden gehen nicht mehr am Handy verloren
+  - Beliebtheit macht Liegengebliebenes nicht mehr schlimmer, und die Antwort auf Fukushima zählt bei der Wahl immer voll
+  - „Was hast du bewirkt?“ nennt auch Parteien, die sich nur durch den Ausgleich verändert haben
+  - Gelesene Nachrichten gehören jetzt zum Spielstand. Gelesen ist nur, was auch zu sehen war
+  - Bricht die Kopfleiste um, rutscht alles darunter mit. Der Browserlauf prüft auch ein Fenster mit 1024 mal 768
+  - Der Plan zählt „2 von 3 Terminen“ und sagt, wie viel Zeit fürs Handy bleibt. Vor der ersten Antwort am Abend steht da, welcher Bonus verloren geht
+  - Ändert sich ein Level, steht kurz daneben, um wie viel. Eingabetaste und Leertaste blättern weiter, der Fokus bleibt im offenen Fenster
+  - Der Testzettel nennt die Flächen auf dem Bildschirm, ohne Inhalte
+  - Nimmt der Browser die Grafik weg, hilft ein Knopf. Die Höhendatei ist nur noch ein Viertel so groß
+  - Zweite Runde: Die kurze Anzeige am Level bleibt nicht mehr stehen, weggetippte Meldungen zählen nicht mehr als neu, ein Grafikverlust schon beim Laden wird sauber abgefangen, der Fokus bleibt auch nach einem Klick daneben im Fenster
+  - Dritte Runde: keine neuen Fehler, alle technischen Punkte erledigt. Offen sind vier Grundsatzfragen (K14 bis K17)
+- `npm run spielen` kann eine zweite Fassung auf einem anderen Port neben einem laufenden Spiel starten: `bash scripts/spielen.sh 5131`
+- Offene Grundsatzfragen mit beliebten Spielen verglichen (`docs/AUSTAUSCH-vergleich.md`). Entschieden: erst einmal nur bis 2026, der Beginn ist noch zu klären
+- Bausteine: Teile der Oberfläche lassen sich einzeln abschalten, gelöscht wird nichts (`docs/bausteine.md`, im Spiel unter „Zum Ausprobieren“)
+  - Vor der Antwort steht nur noch, was sie dich selbst kostet. Was sie im Land bewirkt, siehst du danach
+  - Nach der Antwort wird der Tisch frei: Figuren und Folge stehen am Ort, der Dialog rückt nach unten
+  - Stecknadeln auf der Karte sind anklickbar und zeigen, was dort wartet
+  - Beim ersten Spiel kommt nach und nach mehr dazu. Wer das Spiel kennt, sieht gleich alles
+  - Gegengeprüft, vier Randfälle behoben: Karte an der Stecknadel bleibt zu, Klicks im Termin verschieben den Blick nicht, erster Tag bleibt auch nach dem Neuladen schlank, Abschalten im laufenden Spiel lässt nichts hängen
+- Entschieden: Du bist eine Person in sechs bis acht großen Momenten bis 2026 (`docs/momente.md`)
+- Vorbereitet zum Veröffentlichen, noch nichts öffentlich:
+  - Lob und Kritik öffnen auf Wunsch einen fertigen Eintrag auf GitHub, ohne Spielstand, Amt und Partei. Der Zettel als Datei bleibt
+  - Alterseinstufung auf der Startseite, seit 01.06.2026 Pflicht
+  - Der Export bringt mit, was GitHub zum Bauen und Ausliefern der Seite braucht
+  - Probe wie auf GitHub: frisch geklont, geprüft, gebaut, im Unterordner gespielt
+- Fragen 0.5.2: vier Figuren unkenntlich gemacht
+- Amt nach der Wahl: In Sachsen-Anhalt klingelt am Morgen danach das Telefon. Annehmen, nur beraten, in die Opposition gehen oder frei bleiben. Mit Amt entscheidest du dort selbst, brauchst aber den Rückhalt der Koalition
+- Zehn neue Fragen vom Verhandlungstisch (Fragen 0.5.0). Zwei Spieltage mehr nach der Wahl, im zügigen Tempo einer
+- Wahlrechnung gerechter: Was eine Partei gewinnt, geben alle nach ihrer Größe ab, nicht mehr nur die kleinen
+- Am Wahlabend zeigt „Was hast du bewirkt?“, welche Entscheidung welcher Partei half oder schadete. Die Zeilen ergeben zusammen genau den Unterschied zu echt
+- Die Presse-Wahl bei Terminen gilt am nächsten Tag weiter
+- Ein zu Ende gespieltes Spiel bietet „Letztes Ergebnis ansehen“ statt „Weiterspielen“
+- `npm run export -- <Ordner>` legt eine saubere Fassung zum Zeigen an: nur erlaubte Dateien, jede Datei durchsucht, ein Commit je Fassung, nichts wird hochgeladen
+- Nachweise für Geländehöhen und Kraftwerke geprüft und ergänzt
+- Hinweis vor dem Speichern als Datei: Aus dem Amt kann man schließen, ob die eigene Partei mitregiert
+- Die Landeskarte rutscht mit, wenn die Leiste oben umbricht. Geprüft in 1366, 1600 und 1920 Punkten Breite
+- Neue Fassung der Regeln (testmonat-8): Ältere Spielstände lassen sich nicht weiterspielen
+- Am 11. und 12. März kommen nur noch leise Fragen, ohne Zwischenruf der Reporterin
+- Neue Fragen, Stand 0.4.0: 69 im Testmonat statt 50, je Rolle eigene. Jede Antwort hat einen Preis
+- An jeder Antwort steht jetzt auch, was sie dich kostet: Akku, Familie und Freunde, Beliebtheit, Draht zur Presse
+- Die Antworten stehen gemischt, der echte Kurs nicht mehr immer oben
+- Die Fragen kommen aus dem eigenen Repo `d2130.fragen`. `npm run fragen` holt einen festen, geprüften Stand
+- Links stehen nur noch die Fragen des Gebiets, das man ansieht. Umschalten über Reiter, Hauptstadt, Land oder Handy
+- Man sieht nur Fragen und Antworten, die zur eigenen Rolle passen. Manche gibt es nur mit, manche nur ohne Presse
+- Folgefragen: Frühere Antworten und das, was das Land beschlossen hat, bringen neue Fragen und andere Worte
+- Nach jeder Antwort steht da, was wirklich geschah, mit Quelle
+- Das Repo heißt jetzt `d2130.game`, die Fragen ziehen nach `d2130.fragen`
+- Testmonat: 28.02. bis 27.03.2011 spielbar, mit Basteltisch, Themenzetteln, großem Dialog, Handy, Presse und Privatleben
+- Spielstände im Browser und als Datei, drei Rollen, drei Tempi
+- Feierabend: Privates, Nachrichten beantworten, posten oder Handy ausschalten. Neue Skalen „Familie und Freunde“ und Beliebtheit
+- Umgangston von sachlich bis vergiftet: Lautes heizt an, Zuhören beruhigt, bei vergiftetem Ton sind Kompromisse gesperrt
+- Jeden Sonntag eine Nachrichtensendung mit Rückblick, Versäumnissen, Wirkung und Stimmung im Land
+- Eigene Namen für Parteien und Verbände in den Einstellungen
+- Grundregel: Wie in echt entscheiden ergibt das echte Ergebnis, nichts tun endet schlechter
+- `npm run spielen`: feste Fassung zum Testen, die sich beim Entwickeln nicht neu lädt; gespeichert wird nach jeder Handlung
+- Aus dem ersten Test: Presse beim Privaten ist eine eigene Wahl, Akku und Familie steigen wieder. Der Plan zeigt den Akku am Abend und warnt, wenn Termine nur noch halb wirken
+- Der Start fragt Schritt für Schritt: Wer bist du, welcher Partei fühlst du dich nah, wie schnell? Die eigene Partei ist in Umfragen, Sendung und am Wahlabend markiert
+- Filter auf der Karte: Wer regiert, Arbeitslosigkeit, Armutsrisiko, CO₂ je Kopf, Solarstrom und Windkraft, mit echten Zahlen und Quelle für alle 16 Länder. Ein Klick auf ein Land zeigt seine Werte, in den Wahlländern dazu die Umfrage und den eigenen Einfluss
+- Abends steht „Schlafen gehen“ immer oben, auch bei langer Liste
+- Angetippte Meldungen am Handy gelten als gelesen und verschwinden, auch nach dem Neuladen. In der App bleibt nur stehen, was eine Antwort braucht; Neues steht über „Liegen geblieben“, Altes unter „Gelesen“
+- Nach der Gegenprüfung behoben: Laden von Ständen mit Handyarbeit, negative Wahlwerte, Absturz beim Grafikwechsel, doppelte Strafe bei Fristen
+- Jede Antwort zeigt, welche Level steigen oder fallen, welche Parteien gewinnen oder verlieren und was für den Atomausstieg spricht
+- Jedes Themenfeld hat zur Farbe ein Zeichen; an den Tagen der Katastrophe in Japan keine Witze und keine Beiträge
+- Quellen am Wahlabend, Hinweis bei Spielständen aus einer älteren Testfassung

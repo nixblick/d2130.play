@@ -1,0 +1,162 @@
+<script lang="ts">
+  import { lager, inhalte } from './lager.svelte';
+  import { AMT_NAME, datum, FARBE_NAME, LEVEL_NAME, PARTEI_FARBE, ROLLE_NAME } from './namen';
+  import { LEVEL, RUECKHALT_KNAPP, STAERKE, tonName } from '../regeln/spiel';
+  import type { LevelId, Rolle } from '../regeln/typen';
+  import Filter from './Filter.svelte';
+  import Zettel from './Zettel.svelte';
+  import Plan from './Plan.svelte';
+  import Dialog from './Dialog.svelte';
+  import Sendung from './Sendung.svelte';
+  import Morgen from './Morgen.svelte';
+  import Anruf from './Anruf.svelte';
+  import Abend from './Abend.svelte';
+  import Ende from './Ende.svelte';
+  import Handy from './Handy.svelte';
+  import Akte from './Akte.svelte';
+  import Einstellungen from './Einstellungen.svelte';
+  import Testzettel from './Testzettel.svelte';
+  const z = $derived(lager.z!);
+  const d = $derived(datum(z.tag));
+  const uhr = $derived.by(() => {
+    if (z.phase === 'ende') return '18:00';
+    // Arbeit von 8 bis 17 Uhr, danach Feierabend
+    const m = z.phase === 'planen' || z.phase === 'termin' ? 480 + 540 - z.rest : 1020 + (z.phase === 'abend' ? Math.max(0, 240 - z.abend) : 0);
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  });
+  const ton = $derived(lager.ton);
+  let rolleOffen = $state(false);
+  const th = $derived(z.phase === 'termin' ? inhalte.themen.find((t) => t.id === z.plan[z.stelle]) : undefined);
+  const wo = $derived(th?.ort ?? lager.ort);
+  function rolle(r: Rolle) {
+    if (r !== z.rolle) lager.tue({ a: 'rolle', rolle: r });
+    rolleOffen = false;
+  }
+  let rolleFeld = $state<HTMLDivElement>();
+  const komma = (v: number) => (v / 10).toFixed(1).replace('.', ',');
+  /** Ändert sich ein Level, steht kurz daneben, um wie viel. Die ganze Zahl allein verschweigt kleine Schritte. */
+  let blitz = $state<Partial<Record<LevelId, number>>>({});
+  let vor: { level: typeof z.level; ladung: number } | null = null, blitzUhr = 0;
+  $effect(() => {
+    const neu = z.level, ladung = lager.ladung, alt = vor;
+    vor = { level: neu, ladung };
+    // Nur nach einer eigenen Handlung, nicht nach dem Laden
+    if (!alt || ladung !== alt.ladung) {
+      clearTimeout(blitzUhr);
+      blitz = {};
+      return;
+    }
+    const vorher = alt.level;
+    const d = Object.fromEntries(LEVEL.filter((k) => neu[k] !== vorher[k]).map((k) => [k, neu[k] - vorher[k]]));
+    if (!Object.keys(d).length) return;
+    blitz = d;
+    // Läuft bewusst über die nächste Handlung hinweg weiter, sonst bliebe die Zahl stehen
+    clearTimeout(blitzUhr);
+    blitzUhr = window.setTimeout(() => (blitz = {}), 4000);
+  });
+  // Liegt etwas Großes davor, muss der Tisch nicht weiterzeichnen.
+  /** Bricht die Kopfleiste um, rutscht die Landeskarte darunter mit */
+  let kopf = $state(0);
+  $effect(() => document.documentElement.style.setProperty('--kopf', `${kopf}px`));
+  const amtText = $derived(z.amt && z.amt !== 'frei' ? AMT_NAME[z.amt] : null);
+  /** Im Termin zählt, wo er stattfindet, sonst, wohin man schaut */
+  const imAmt = $derived(th ? th.gebiet === 'st' && !!amtText : !!lager.amtHier);
+  const verdeckt = $derived(lager.menue || lager.testzettel || !!lager.akte || z.phase === 'ende' || (z.phase === 'planen' && lager.sendungAn));
+  $effect(() => lager.tisch?.halt(verdeckt));
+  // Beginnt ein Termin, fährt die Kamera von selbst hin.
+  $effect(() => {
+    if (th) lager.tisch?.fliege({ ort: th.ort, oben: lager.schaut });
+  });
+</script>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (rolleOffen = false)} onpointerdown={(e) => rolleOffen && !rolleFeld?.contains(e.target as Node) && (rolleOffen = false)} />
+<header bind:offsetHeight={kopf}>
+  <div class="karte"><span class="klein">{d.wochentag}, {uhr} Uhr</span><b>{d.tag} 2011</b></div>
+  <div class="karte"><span class="klein">Du bist in</span><b>{wo}</b></div>
+  <div class="karte rolle" bind:this={rolleFeld}>
+    <button onclick={() => (rolleOffen = !rolleOffen)} aria-expanded={rolleOffen} disabled={z.phase !== 'planen' || !lager.zeigt('rolle')} title={z.phase === 'planen' ? '' : 'Die Rolle wechselt man morgens'}><span class="klein">{imAmt ? 'In Sachsen-Anhalt bist du' : amtText ? 'Hier bist du' : z.phase === 'planen' && lager.zeigt('rolle') ? 'Rolle wechseln' : 'Heute bist du'}</span><b>{imAmt ? amtText : ROLLE_NAME[z.rolle]}{#if lager.einstellungen.partei}<i class="punkt" style:background={PARTEI_FARBE[lager.einstellungen.partei]} title="Du fühlst dich nah: {lager.partei(lager.einstellungen.partei)}"></i>{/if}</b></button>
+    {#if rolleOffen && z.phase === 'planen'}
+      <div class="wahl karte">
+        {#each ['mensch', 'gewerkschaft', 'umwelt'] as const as r (r)}<button class={{ an: r === z.rolle }} onclick={() => rolle(r)}>{ROLLE_NAME[r]}<small>{FARBE_NAME[STAERKE[r]]} wirkt stärker</small></button>{/each}
+        {#if lager.angebot}
+          <p class="klein">In Sachsen-Anhalt</p>
+          {#each lager.angebot.aemter as a (a)}<button class={{ an: a === (z.amt ?? 'frei') }} onclick={() => { if (a !== z.amt) lager.nimm(a); rolleOffen = false; }}>{AMT_NAME[a]}</button>{/each}
+        {/if}
+      </div>
+    {/if}
+  </div>
+  <button class="karte menue" onclick={() => (lager.menue = true)}>Menü</button>
+{#if lager.zeigt('echt')}<div class="schalter karte" role="group" aria-label="Welche Welt zeigt der Tisch?">
+  <button class={{ an: !lager.zeigeEcht }} aria-pressed={!lager.zeigeEcht} onclick={() => lager.schalteEcht(false)}>Dein Versuch</button>
+  <button class={{ an: lager.zeigeEcht }} aria-pressed={lager.zeigeEcht} disabled={lager.schaut} onclick={() => lager.schalteEcht(true)}>Wirklichkeit</button>
+</div>{/if}
+{#if z.phase !== 'ende'}
+  <div class="du karte" aria-label="Du">
+    {#each [['Akku', z.akku], ['Familie und Freunde', z.nah], ['Beliebtheit', z.beliebt], ...(z.amt === 'regierung' ? [['Rückhalt', z.rueckhalt] as const] : [])] as const as [n, v] (n)}
+      <div><span>{n}</span><b>{v}</b><i><u style:width="{v}%" class={{ knapp: v < (n === 'Rückhalt' ? RUECKHALT_KNAPP : 25) }}></u></i></div>
+    {/each}
+  </div>
+{/if}
+</header>
+
+
+{#if z.phase !== 'ende'}<div class="level karte">
+  {#each LEVEL as k (k)}
+    {const v = $derived(lager.level(k))}
+    <button onclick={() => (lager.akte = k)} title="{komma(v)} von 100. Woher kommt das?"><span>{LEVEL_NAME[k]}</span><i><u style:width="{v / 10}%"></u></i>{#if blitz[k] && !lager.zeigeEcht}<b class={['neu', { gut: blitz[k]! > 0 }]}>{blitz[k]! > 0 ? '+' : '−'}{komma(Math.abs(blitz[k]!))}</b>{:else}<b>{Math.round(v / 10)}</b>{/if}</button>
+  {/each}
+  <button class="ton" onclick={() => (lager.akte = 'ton')} title="Was heißt das?"><span>Umgangston</span><i><u style:left="{ton}%"></u></i><b>{tonName(ton)}</b></button>
+</div>{/if}
+
+{#if z.phase === 'ende'}
+  <Ende />
+{:else}
+  {#if z.phase === 'abend'}<Abend />{:else if !lager.schaut}<Zettel />{/if}
+  {#if z.phase !== 'abend' && !lager.schaut}<Plan />{/if}
+  {#if z.phase === 'termin' || z.phase === 'privat'}<Dialog />{/if}
+  {#if (z.phase === 'planen' || z.phase === 'abend') && lager.zeigt('filter')}<Filter />{/if}
+  <Handy {uhr} />
+  {#if z.phase === 'planen' && lager.sendungAn}<Sendung />{:else if z.phase === 'planen' && lager.morgen && lager.morgenblatt}<Morgen />{:else if lager.klingelt}<Anruf />{/if}
+{/if}
+{#if lager.zeigeEcht}<div class="echt">So war es wirklich</div>{/if}
+<button class="zettelknopf" onclick={() => (lager.testzettel = true)}>Das nervt / Das ist gut</button>
+{#if lager.akte}<Akte />{/if}
+{#if lager.menue}<Einstellungen zu={() => (lager.menue = false)} />{/if}
+{#if lager.testzettel}<Testzettel />{/if}
+
+<style>
+  /* Wird es eng, rutschen Akku und Beliebtheit in die zweite Zeile. */
+  header { position: fixed; left: 1rem; right: 18.4rem; top: 0.9rem; display: flex; flex-wrap: wrap; gap: 0.6rem; z-index: 5; pointer-events: none; }
+  header > * { padding: 0.45rem 0.85rem; pointer-events: auto; }
+  header b { display: block; font-size: 1.18rem; line-height: 1.2; }
+  .rolle { position: relative; }
+  .punkt { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-left: 0.45rem; }
+  .wahl { position: absolute; left: 0; top: calc(100% + 0.4rem); display: grid; min-width: 13rem; padding: 0.3rem; z-index: 30; }
+  .wahl button { padding: 0.55rem 0.7rem; font-weight: 600; border-radius: 2px; }
+  .wahl small { display: block; font-weight: 500; font-size: 0.85rem; opacity: 0.8; }
+  .wahl p { border-top: 2px solid var(--holz); margin-top: 0.3rem; padding: 0.45rem 0.7rem 0.1rem; }
+  .wahl button:hover { background: var(--holz); }
+  .wahl .an, .schalter .an { background: var(--tinte) !important; color: #fff; }
+  .menue { font-weight: 600; }
+  .du { margin-left: auto; align-self: flex-start; display: flex; gap: 1rem; padding: 0.45rem 0.85rem 0.55rem; }
+  .du div { display: grid; grid-template-columns: 1fr auto; gap: 0 0.7rem; font-size: 0.9rem; min-width: 5.6rem; }
+  .du b { font-size: 1rem; }
+  .du i { grid-column: 1/3; height: 0.35rem; background: #d3d0c4; margin-top: 0.25rem; }
+  .du u { display: block; height: 100%; background: var(--privat); transition: width 0.6s; }
+  .du .knapp { background: var(--rot); }
+  .schalter { display: flex; padding: 0.25rem; margin: 0 auto; align-self: flex-start; }
+  .schalter button { padding: 0.55rem 1.2rem; font-weight: 600; border-radius: 2px; }
+  .level { position: fixed; right: 1rem; top: 0.9rem; width: 16.4rem; padding: 0.45rem 0.5rem; z-index: 5; }
+  .level button { display: grid; grid-template-columns: 7.6rem 1fr 1.6rem; align-items: center; gap: 0.5rem; width: 100%; padding: 0.14rem 0.4rem; font-size: 0.95rem; border-radius: 2px; }
+  .level button:hover { background: var(--holz); }
+  .level i { height: 0.45rem; background: #d3d0c4; }
+  .level u { display: block; height: 100%; background: var(--tinte); transition: width 0.8s; }
+  .level b { text-align: right; }
+  .level .neu { color: #9a2a14; margin-left: -1rem; white-space: nowrap; }
+  .level .neu.gut { color: #1f6b3d; }
+  .level .ton { grid-template-columns: 6.3rem 1fr 4.6rem; border-top: 2px solid var(--holz); border-radius: 0; margin-top: 0.2rem; padding-top: 0.3rem; }
+  .ton i { position: relative; background: linear-gradient(90deg, #2fa75f, #e8c55a 55%, #c23a22 80%, #6d1410); }
+  .level .ton u { position: absolute; top: -0.25rem; bottom: -0.25rem; height: auto; width: 4px; margin-left: -2px; background: var(--tinte); outline: 1px solid #fff; transition: left 0.8s; }
+  .echt { position: fixed; inset: 0; border: 0.6rem solid #f4f1e8; pointer-events: none; z-index: 4; display: flex; align-items: flex-start; justify-content: center; padding-top: 4.4rem; color: #fff; font-weight: 700; font-size: 1.4rem; text-shadow: 0 1px 6px #000, 0 0 12px #000; }
+  .zettelknopf { position: fixed; right: 1rem; top: 14.1rem; background: #f7e36a; padding: 0.4rem 0.8rem; font-weight: 600; font-size: 0.9rem; transform: rotate(-1.2deg); box-shadow: 1px 3px 5px #0005; z-index: 5; }
+</style>

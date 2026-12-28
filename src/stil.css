@@ -1,0 +1,26 @@
+@font-face { font-family: Barlow; src: url('/Barlow-Medium.ttf'); font-weight: 400 500; font-display: block; }
+@font-face { font-family: Barlow; src: url('/Barlow-SemiBold.ttf'); font-weight: 600; font-display: block; }
+@font-face { font-family: Barlow; src: url('/Barlow-Bold.ttf'); font-weight: 700; font-display: block; }
+:root {
+  --tinte: #18222d; --papier: #fffdf4; --karton: #f4f1e8; --holz: #e9dfc6; --leise: #4d5964; --rot: #c23a22; --gruen: #2f7d4f;
+  --energie: #2f7d4f; --verkehr: #c97f12; --soziales: #2b6ea6; --geld: #7a5a35; --wahl: #b0402c; --privat: #7a4a86;
+  /* Unterkante der Kopfleiste. Bricht sie um, rutscht alles darunter mit. --kopf misst Spiel.svelte */
+  --oben: max(5.4rem, calc(var(--kopf, 0px) + 1.5rem));
+}
+* { box-sizing: border-box; margin: 0; }
+html { font-size: calc(16px * var(--mass, 1)); }
+body { font: 500 1rem/1.3 Barlow, system-ui, sans-serif; color: var(--tinte); background: #4a3a2c; overflow: hidden; user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+input, select { font: inherit; color: inherit; user-select: text; }
+:focus-visible { outline: 3px solid #1f86c8; outline-offset: 2px; }
+a { color: #1457a8; }
+.karte { background: var(--karton); border-radius: 3px; box-shadow: 0 2px 0 #0004; }
+.knopf { background: var(--tinte); color: #fff; font-weight: 600; padding: 0.65rem 1.2rem; border-radius: 3px; }
+.knopf:hover:not(:disabled) { background: #2c3c4d; }
+.knopf:disabled { opacity: 0.45; }
+.knopf.hell { background: #fff; color: var(--tinte); box-shadow: inset 0 0 0 2px var(--tinte); }
+.klein { font-size: 0.88rem; color: var(--leise); }
+.schleier { position: absolute; inset: 0; background: #120c0688; z-index: 20; display: grid; place-items: center; }
+.blatt { background: var(--papier); border-radius: 4px; box-shadow: 0 1.2rem 3.8rem #000a; max-height: 90vh; max-width: 94vw; overflow: auto; }
+.ruhig *, .ruhig *::before, .ruhig *::after { animation: none !important; transition: none !important; }

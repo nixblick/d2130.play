@@ -1,0 +1,129 @@
+<script lang="ts">
+  import { lager, inhalte } from './lager.svelte';
+  import { FARBE_HEX, FARBE_NAME } from './namen';
+  import { AKKU_MATT, gemischt, gesperrt, pfeile, privatGewinn, sichtbar, verschiebung, wirklich } from '../regeln/spiel';
+  import Figur from './Figur.svelte';
+  import Wirkung from './Wirkung.svelte';
+  import { nurDu } from './nurDu';
+  import { glocke, papier } from './ton';
+  const z = $derived(lager.z!);
+  const t = $derived(z.phase === 'termin' ? inhalte.themen.find((x) => x.id === z.plan[z.stelle])! : null);
+  const p = $derived(z.phase === 'privat' ? inhalte.privat.find((x) => x.id === z.privatHeute)! : null);
+  const gewinn = $derived(p ? privatGewinn(p, z.presseAbend) : null);
+  const antworten = $derived(z.runde && t ? gemischt(t.id, sichtbar(z, z.runde)).map((a) => {
+    const w = wirklich(z, a.w, t.farbe, t.id);
+    return { a, zu: gesperrt(z, a), w: lager.baustein('danach') ? nurDu(verschiebung(z, w)) : { ...pfeile(w), mehr: verschiebung(z, w) } };
+  }) : []);
+  const folge = $derived(z.phase === 'termin' && !z.runde ? z.folgen.at(-1)! : null);
+  let blatt = $state<HTMLDivElement>();
+
+  function antworte(id: string) {
+    papier();
+    lager.tue({ a: 'antwort', wahl: id });
+    if (!lager.z!.runde && t) {
+      glocke();
+      lager.tisch?.stelleFiguren(t.ort, 9, FARBE_HEX[t.farbe]);
+    }
+  }
+  const weiter = () => lager.tue({ a: 'weiter' });
+  $effect(() => {
+    void z.runde;
+    blatt?.focus();
+  });
+  function taste(e: KeyboardEvent) {
+    if (e.repeat || lager.menue || lager.akte || lager.testzettel || (e.target instanceof Element && e.target.closest('input, select, textarea'))) return;
+    // Eingabe oder Leertaste blättert weiter, außer ein Knopf oder Link ist gerade selbst dran
+    if ((e.key === 'Enter' || e.key === ' ') && !z.runde && !(e.target instanceof Element && e.target.closest('button, a, summary'))) {
+      e.preventDefault();
+      weiter();
+      return;
+    }
+    const n = Number(e.key) - 1;
+    if (antworten[n] && !antworten[n].zu) antworte(antworten[n].a.id);
+  }
+</script>
+
+<svelte:window onkeydown={taste} />
+{#if !lager.schaut}<div class="dunkel"></div>{/if}
+<div class={['dialog blatt', { schaut: lager.schaut }]} role="dialog" aria-label={t ? lager.text(t.titel) : p?.titel} tabindex="-1" bind:this={blatt}>
+  {#if t}
+    <div class="links">
+      <div class="fig"><Figur name={t.figur} farbe={FARBE_HEX[t.farbe]} /></div>
+      <b>{lager.text(t.figur)}</b><small>{lager.text(t.rolle)}</small>
+      <p>{lager.text(z.runde?.lage ?? t.lage)}</p>
+      <span class="art" style:background="var(--{t.farbe})">{FARBE_NAME[t.farbe]}, {t.std} Std</span>
+    </div>
+    <div class="rechts">
+      {#if z.runde}
+        <p class="satz">{lager.text(z.runde.satz)}</p>
+        {#if z.presseHeute && z.runde.presse}<p class="ruf"><b>Die Reporterin:</b> {lager.text(z.runde.presse)}</p>{/if}
+        {#if z.akku < AKKU_MATT}<p class="leer">Dein Akku ist fast leer. Alles, was du sagst, wirkt nur halb.</p>{/if}
+        {#each antworten as { a, zu, w } (a.id)}
+          <button class="antwort" disabled={!!zu} onclick={() => antworte(a.id)}>
+            <b>{lager.text(a.t)}</b>{#if a.spart}<em>{a.spart / 60} Std eher Feierabend</em>{/if}
+            <small>{zu ?? lager.text(a.f)}</small>
+            {#if !zu}<Wirkung {...w} />{/if}
+          </button>
+        {/each}
+        {#if lager.baustein('danach') && z.tagNr === 0}<p class="klein">An den Antworten steht nur, was sie dich selbst kosten oder dir bringen. Was sie im Land bewirken, siehst du danach.</p>{/if}
+      {:else if folge}
+        <p class="satz">{lager.text(folge.rueckblick)}.</p>
+        {#if folge.echt}<p class="echt">Kurs wie in echt. Es ändert sich nichts.</p>
+        {:else}<div class="folgen"><Wirkung gut={folge.gut} schlecht={folge.schlecht} mehr={folge.mehr} /></div>{/if}
+        {#if t.hintergrund}
+          <div class="wahr"><b>Was wirklich geschah</b> {lager.text(t.hintergrund.geschehen)}
+            {#each t.hintergrund.quellen ?? [] as id (id)}{const q = $derived(inhalte.quellen.find((x) => x.id === id)!)}<a href={q.link} target="_blank" rel="noopener noreferrer" title="{q.titel}, {q.datum}, abgerufen {q.abruf}">{q.herausgeber}</a>{/each}
+          </div>
+        {/if}
+        <button class="knopf" onclick={weiter}>Weiter</button>
+      {/if}
+    </div>
+  {:else if p}
+    <div class="links privat"><div class="fig"><Figur name={p.id} farbe="#7a4a86" /></div><b>Feierabend</b><small>{p.std} Std</small></div>
+    <div class="rechts">
+      <p class="satz">{p.titel}</p>
+      <p class="text">{lager.text(z.presseAbend ? p.mit : p.ohne)}</p>
+      {#if gewinn}<p class="plus">{[['Akku', gewinn.akku], ['Familie und Freunde', gewinn.nah], ['Beliebtheit', gewinn.beliebt]].filter(([, v]) => v).map(([n, v]) => `${n} +${v}`).join(', ')}</p>{/if}
+      <button class="knopf" onclick={weiter}>Weiter</button>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .wahr { background: var(--holz); padding: 0.7rem 0.9rem; border-radius: 3px; line-height: 1.4; margin-bottom: 1.4rem; }
+  .wahr b { display: block; }
+  .wahr a { margin-right: 0.8rem; }
+  .plus { font-weight: 700; font-size: 1.15rem; margin-bottom: 1rem; }
+  .leer { color: #9a2a14; font-weight: 600; margin-bottom: 0.6rem; }
+  .dunkel { position: fixed; inset: 0; background: #120c0677; z-index: 6; }
+  .dialog { position: fixed; left: 19.4rem; right: 23.6rem; max-width: 60rem; margin: 0 auto; top: 6.6rem; max-height: calc(100vh - 8rem); z-index: 21; display: grid; grid-template-columns: 15rem 1fr; min-height: 32rem; outline: none; }
+  /* Unten schmal, damit man den Tisch sieht */
+  .schaut { top: auto; bottom: 1rem; left: 1rem; min-height: 0; max-height: 46vh; grid-template-columns: 9rem 1fr; box-shadow: 0 6px 24px #0009; }
+  .schaut .links { padding: 1rem 0.8rem; }
+  .schaut .links p, .schaut .art { display: none; }
+  .schaut .links b { font-size: 1.05rem; }
+  .schaut .fig { height: 8rem; }
+  .schaut .rechts { padding: 1.1rem 1.5rem; }
+  .schaut .satz { font-size: 1.3rem; margin-bottom: 0.6rem; }
+  .schaut .folgen, .schaut .echt, .schaut .wahr { margin-bottom: 0.8rem; }
+  .links { background: var(--holz); padding: 1.5rem 1.1rem; text-align: center; }
+  .fig { height: 14rem; margin-bottom: 0.7rem; }
+  .links b { display: block; font-size: 1.25rem; line-height: 1.2; }
+  .links small { color: var(--leise); font-size: 0.95rem; }
+  .links p { margin: 1rem 0; line-height: 1.35; }
+  .art { color: #fff; font-weight: 600; font-size: 0.9rem; padding: 0.2rem 0.6rem; border-radius: 2px; }
+  .rechts { padding: 1.6rem 1.8rem; }
+  .satz { font-size: 1.5rem; font-weight: 600; line-height: 1.26; margin-bottom: 1rem; }
+  .ruf { border-left: 5px solid var(--rot); padding: 0.15rem 0 0.15rem 0.75rem; font-size: 1.06rem; margin-bottom: 1.1rem; }
+  .text { font-size: 1.2rem; line-height: 1.4; margin-bottom: 1.6rem; }
+  .antwort { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.8rem; width: 100%; border: 2px solid var(--tinte); border-radius: 4px; background: #fff; padding: 0.6rem 0.9rem; margin-bottom: 0.55rem; }
+  .antwort:hover:not(:disabled) { background: #fff6d6; }
+  .antwort b { font-size: 1.1rem; font-weight: 600; line-height: 1.2; }
+  .antwort em { font-style: normal; font-weight: 600; }
+  .antwort small { grid-column: 1/3; font-size: 0.96rem; color: var(--leise); }
+  .antwort :global(.w) { grid-column: 1/3; }
+  .antwort:disabled { border: 2px dashed #aaa292; background: #f1ecdd; color: #6a6558; }
+  .folgen :global(.w) { font-size: 1.2rem; }
+  .folgen, .echt { margin-bottom: 1.6rem; }
+  .echt { font-size: 1.1rem; color: var(--leise); }
+</style>
