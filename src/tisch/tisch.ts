@@ -32,6 +32,9 @@ const KAMERAS: Record<Blick, Kamera> = {
   bw: { x: STX + 18, y: STY - 10, d: 690, e: 34, w: 0 },
   st: { x: MDX + 30, y: MDY + 60, d: 690, e: 35, w: 0 },
 };
+/** Baustein „gerade“: Blick auf ganz Deutschland, etwas steiler, damit der Norden auch nicht gestaucht wirkt */
+const GERADE: Kamera = { x: 488, y: 706, d: 2960, e: 64, w: 0 };
+const WINKEL = 22;
 /** Sonnenstand und Licht am Morgen, Mittag, Nachmittag, Abend. */
 const LICHT = [
   { von: [-700, 420, 260], farbe: 0xffe0b8, kraft: 3.1, himmel: 1.35 },
@@ -64,7 +67,13 @@ export class Tisch {
   private zierde: THREE.Object3D[] = [];
   private re: THREE.WebGLRenderer;
   private szene = new THREE.Scene();
-  private cam = new THREE.PerspectiveCamera(22, 1.6, 10, 6000);
+  private schraeg = new THREE.PerspectiveCamera(WINKEL, 1.6, 10, 6000);
+  /** Ohne Fluchtpunkt: Schleswig-Holstein bleibt im selben Maßstab wie Bayern */
+  private gleich = new THREE.OrthographicCamera(-1, 1, 1, -1, -3000, 6000);
+  private istGerade = false;
+  private get cam() {
+    return this.istGerade ? this.gleich : this.schraeg;
+  }
   private hoehe = new Uint16Array();
   private ist: Kamera = { ...KAMERAS.tisch };
   private flug: { von: Kamera; nach: Kamera; t: number; dauer: number } | null = null;
@@ -112,8 +121,23 @@ export class Tisch {
     const { clientWidth: b, clientHeight: h } = this.halter;
     if (!b || !h) return;
     this.re.setSize(b, h);
-    this.cam.aspect = b / h;
-    this.cam.updateProjectionMatrix();
+    this.schraeg.aspect = b / h;
+    this.schraeg.updateProjectionMatrix();
+    this.noetig = true;
+  }
+
+  private ziel(b: Blick): Kamera {
+    return { ...(b === 'tisch' && this.istGerade ? GERADE : KAMERAS[b]) };
+  }
+  /** Baustein „gerade“ an oder aus */
+  setzeGerade(an: boolean) {
+    if (an === this.istGerade) return;
+    const ganz = this.ist.d > 1500;
+    this.istGerade = an;
+    if (ganz) {
+      this.flug = null;
+      this.ist = this.ziel('tisch');
+    }
     this.noetig = true;
   }
 
@@ -546,8 +570,23 @@ export class Tisch {
     this.szene.add(this.katze);
   }
 
-  setzeFahne(g: Gebiet, farbe: string) {
-    (this.fahnen[g]?.material as THREE.MeshLambertMaterial | undefined)?.color.set(farbe);
+  /** Eine Farbe je Partei, als Streifen von oben nach unten */
+  setzeFahne(g: Gebiet, farben: string[]) {
+    const stoff = this.fahnen[g]?.material as THREE.MeshLambertMaterial | undefined;
+    if (!stoff) return;
+    const c = document.createElement('canvas');
+    c.width = 4;
+    c.height = 60;
+    const w = c.getContext('2d')!;
+    farben.forEach((f, i) => {
+      w.fillStyle = f;
+      w.fillRect(0, (i * 60) / farben.length, 4, 60 / farben.length);
+    });
+    stoff.map?.dispose();
+    stoff.map = new THREE.CanvasTexture(c);
+    stoff.map.colorSpace = THREE.SRGBColorSpace;
+    stoff.color.set('#fff');
+    stoff.needsUpdate = true;
     this.noetig = true;
   }
 
@@ -589,7 +628,7 @@ export class Tisch {
   /** oben: Der Ort liegt in der oberen Bildhälfte, weil unten etwas davor steht */
   fliege(ziel: Blick | { ort: string; oben?: boolean }, sofort = false) {
     let nach: Kamera;
-    if (typeof ziel === 'string') nach = { ...KAMERAS[ziel] };
+    if (typeof ziel === 'string') nach = this.ziel(ziel);
     else {
       const [x, y] = ort(ziel.ort);
       nach = { x: x + 14, y: y + (ziel.oben ? 85 : 6), d: 520, e: 33, w: 0 };
@@ -721,6 +760,12 @@ export class Tisch {
     const { x, y, d, e, w } = this.ist, r = (e * Math.PI) / 180;
     this.cam.position.set(x + Math.sin(w) * Math.cos(r) * d, Math.sin(r) * d, y + Math.cos(w) * Math.cos(r) * d);
     this.cam.lookAt(x, 0, y);
+    if (this.istGerade) {
+      // So viel, wie die schräge Kamera in der Bildmitte zeigt. Abstände, Flüge und Mausrad bleiben dadurch gleich
+      const o = this.gleich, halb = d * Math.tan((WINKEL * Math.PI) / 360), b = halb * this.schraeg.aspect;
+      Object.assign(o, { left: -b, right: b, top: halb, bottom: -halb });
+      o.updateProjectionMatrix();
+    }
     this.cam.updateMatrixWorld();
     this.re.render(this.szene, this.cam);
     this.bilder++;

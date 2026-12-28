@@ -13,5 +13,6 @@
 | Kraftwerke | [Global Power Plant Database](https://github.com/wri/global-power-plant-database), WRI | CC BY 4.0 (geprüft 28.12.2026) | Entwurf 2, Testmonat |
 | Pegelstände | [PEGELONLINE](https://www.pegelonline.wsv.de/) der Wasserstraßen- und Schifffahrtsverwaltung | Bedingungen ungeprüft, **wird nicht ausgeliefert** | nur Entwurf 2 |
 | three.js | [three.js](https://github.com/mrdoob/three.js) | MIT | Entwurf 2, Testmonat |
+| Blender 4.5 (`bpy`) | [Blender Foundation](https://www.blender.org/about/license/) | GPL, gilt für das Programm. Selbst gebaute Modelle und gerechnete Bilder gehören uns | nur zum Rechnen der Bilder in `docs/design/blender`, wird nicht ausgeliefert |
 | Svelte, Vite, Vitest, svelte-check | jeweils npm | MIT | Testmonat (Oberfläche, Bau, Prüfung) |
 | TypeScript, Playwright | jeweils npm | Apache-2.0 | nur Bau und Prüfung, wird nicht ausgeliefert |

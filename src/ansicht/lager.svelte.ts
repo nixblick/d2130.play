@@ -1,6 +1,6 @@
 import { AB_TAG, BAUSTEINE, NEU, type Baustein } from '../bausteine';
 import { inhalte } from '../inhalte';
-import { LAENDER, regierungEcht, WERTE, wertFarbe, type FilterId } from '../inhalte/laender';
+import { BUND_REGIERUNG, LAENDER, regierungEcht, WERTE, wertFarbe, type FilterId } from '../inhalte/laender';
 import { AMT_GEBIET, anfang, angebot, LEVEL_START, MORATORIUM, nachrichten, neuesProtokoll, planMinuten, spiele, tagesThemen, terminGrund, TON_START, tue, WAHL_ST } from '../regeln/spiel';
 import { register } from '../inhalte/fragen';
 import type { Aktion, Amt, AtomAntwort, Gebiet, LevelId, Partei, Protokoll, Rolle, Tempo, Zustand } from '../regeln/typen';
@@ -229,9 +229,13 @@ class Lager {
     return 'schwarz';
   }
   zeigeFahnen() {
-    this.fahnenFarben((['bund', 'bw', 'st'] as const).map((g) => [g, this.fuehrt(g)]));
+    this.fahnenFarben((['bund', 'bw', 'st'] as const).map((g) => [g, this.baustein('farbfahnen') ? this.fahne({ bund: 'Berlin', bw: 'Baden-Württemberg', st: 'Sachsen-Anhalt' }[g]) : [this.fuehrt(g)]]));
   }
-  fahnenFarben: (l: ['bund' | 'bw' | 'st', Partei][]) => void = () => {};
+  fahnenFarben: (l: ['bund' | 'bw' | 'st', Partei[]][]) => void = () => {};
+  /** Wer an einem Fähnchen steht: die Regierung des Landes. In Berlin ist es die des Bundes, denn dort liegen im Spiel die Fragen des Bundes */
+  fahne(land: string): Partei[] {
+    return land === 'Berlin' ? BUND_REGIERUNG : this.regierung(land);
+  }
 
   get atom(): AtomAntwort | null {
     if (!this.z?.atomAntwort) return null;

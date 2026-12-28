@@ -11,6 +11,7 @@ const [breite, hoehe] = (process.env.FENSTER ?? '1600x1000').split('x').map(Numb
 const port = Number(process.env.PORT ?? 5139);
 // BAUSTEINE=aus: alles abgeschaltet, was in src/bausteine.ts steht. So bleibt auch der ungenutzte Code heil
 const mit = process.env.BAUSTEINE !== 'aus';
+const AUS = Object.fromEntries([...readFileSync('src/bausteine.ts', 'utf8').matchAll(/^  (\w+): \{ an:/gm)].map((m) => [m[1], false]));
 if (ordner) mkdirSync(ordner, { recursive: true });
 const server = await preview({ preview: { port, strictPort: true, host: '127.0.0.1' }, logLevel: 'error' });
 const browser = await chromium.launch({
@@ -31,7 +32,7 @@ try {
   seite.on('pageerror', (e) => fehler.push(`${schritt}: ${e.message}`));
   seite.on('console', (m) => m.type() === 'error' && fehler.push(`${schritt}: ${m.text()}`));
   seite.on('request', (r) => !r.url().startsWith(`http://127.0.0.1:${port}/`) && r.url() !== DIENST && !/^(data|blob):/.test(r.url()) && fehler.push(`fremde Adresse: ${r.url()}`));
-  await seite.addInitScript(([s, b]) => localStorage.setItem('game-d2130-einstellungen', localStorage.getItem('game-d2130-einstellungen') ?? JSON.stringify({ stufe: s, wenigerBewegung: s === 'sparsam', namen: { schwarz: 'Schwarzer Peter' }, bausteine: b })), [stufe, mit ? {} : { danach: false, nadeln: false, tischblick: false, einstieg: false }]);
+  await seite.addInitScript(([s, b]) => localStorage.setItem('game-d2130-einstellungen', localStorage.getItem('game-d2130-einstellungen') ?? JSON.stringify({ stufe: s, wenigerBewegung: s === 'sparsam', namen: { schwarz: 'Schwarzer Peter' }, bausteine: b })), [stufe, mit ? {} : AUS]);
   // Was der Browser gespeichert hat, je Platz
   const gespeichert = (platz) => seite.evaluate((p) => new Promise((gut) => {
     const a = indexedDB.open('game-d2130');
@@ -199,6 +200,15 @@ try {
         await seite.waitForTimeout(stufe === 'sparsam' ? 200 : 1800);
       }
       if ((await titel()).join() !== bund.join()) fehler.push('Zurück in Berlin stehen andere Fragen da');
+      // Karte überall gleich groß: Eine Strecke im Norden ist auf dem Bild so lang wie dieselbe im Süden
+      const [nord, sued] = await seite.evaluate(() => {
+        const tisch = window.__tisch, weit = (y) => tisch.aufBild(500, y).x - tisch.aufBild(400, y).x;
+        return [weit(300), weit(1000)];
+      });
+      if (Math.abs(nord / sued - 1) < 0.005 !== mit) fehler.push(`Maßstab Nord zu Süd ist ${(nord / sued).toFixed(3)}`);
+      const wer = async (n) => (await seite.locator('.stadt', { hasText: n }).locator('.tuch').getAttribute('aria-label', { timeout: 1000 }).catch(() => ''))?.split(' und ').length;
+      if (mit && ((await wer('Hamburg')) !== 1 || (await wer('Köln')) !== 2)) fehler.push('Fähnchen zeigen nicht die Regierung');
+      if (!mit && (await seite.locator('.stadt .tuch').count())) fehler.push('Farbige Fähnchen, obwohl abgeschaltet');
       if (mit) {
         // Stecknadel: erst zeigen, was dort wartet, dann in den Plan und wieder heraus
         await seite.locator('.nadel').first().click();

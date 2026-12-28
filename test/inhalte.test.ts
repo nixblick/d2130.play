@@ -6,12 +6,19 @@ import { gemischt, gespraech, istStill, anfang, neuesProtokoll, pfeile, TAGE, ta
 import type { Rolle, Tempo, Zustand } from '../src/regeln/typen';
 import { ECHT_BW, ECHT_ST, keinDelta, PARTEIEN, regierung, sitze, verschiebe } from '../src/regeln/wahl';
 import { pruefe } from '../src/ansicht/speicher';
-import { ort, STAEDTE } from '../src/tisch/orte';
+import { ort, STADT_LAND, STAEDTE } from '../src/tisch/orte';
 import alterStand from './staende/vor-presse-abend.json';
 import { durchlauf, wuerfeln, zufall } from './helfer';
 
 const TEMPI: Tempo[] = ['zuegig', 'normal', 'ausfuehrlich'];
 const ROLLEN: Rolle[] = ['mensch', 'gewerkschaft', 'umwelt'];
+
+describe('Fähnchen', () => {
+  it('kennen zu jeder Stadt das Land und dort eine Regierung', () => {
+    expect(Object.keys(STADT_LAND).sort()).toEqual(STAEDTE.map(([n]) => n).sort());
+    for (const land of Object.values(STADT_LAND)) expect(regierungEcht(land, '2011-02-28').length, land).toBeGreaterThan(0);
+  });
+});
 
 describe('Wahlrechnung', () => {
   it('ergibt immer 100 %, nie weniger als null, und lässt sich in Sitze umrechnen', () => {

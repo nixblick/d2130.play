@@ -8,6 +8,8 @@ export const BAUSTEINE = {
   nadeln: { an: true, name: 'Stecknadeln auf der Karte anklicken' },
   tischblick: { an: true, name: 'Nach der Antwort auf den Tisch schauen' },
   einstieg: { an: true, name: 'Beim ersten Spiel kommt nach und nach mehr dazu' },
+  gerade: { an: true, name: 'Karte überall gleich groß, Norden wird nicht kleiner' },
+  farbfahnen: { an: true, name: 'Fähnchen in den Farben der Regierung' },
 } as const;
 export type Baustein = keyof typeof BAUSTEINE;
 

@@ -1,6 +1,10 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- Karte ohne Verkleinerung nach hinten: Schleswig-Holstein hat denselben Maßstab wie Bayern. Der Blick auf ganz Deutschland ist etwas steiler (Baustein `gerade`)
+- Fähnchen in den Farben der Regierung, je Partei ein Streifen. Nach einer Wahl wechseln sie, in Berlin weht die Bundesregierung (Baustein `farbfahnen`)
+- Zwölf Bilder aus Blender zum Ansehen in `docs/design/blender`, nichts davon ist im Spiel
+- Gegenprobe der Fragen 0.6.0 im Austausch festgehalten, mit den offenen Punkten R5 bis R10 (`docs/AUSTAUSCH-fragen-060.md`)
 - Fragen 0.6.2: Keine Figur hat mehr einen Posten, den es genau einmal gab, Hintergründe stehen wieder im belegten Wortlaut, Rückblicke verraten kein Wahlergebnis. Auch der Anrufer vom Konzern heißt jetzt so
 - Alte Spielstände: Mit den neuen Fragen lassen sich Stände aus 0.5.2 oft nicht mehr laden, je weiter gespielt, desto seltener. Das Spiel sagt es und verliert nichts anderes
 - Fragen 0.6.0: 88 spielbare Fragen statt 79, je Rolle vier bis sechs Antworten, die Texte sind ausführlicher. 26 Gespräche gehen in eine zweite Runde, 13 Fragen folgen auf frühere Entscheidungen

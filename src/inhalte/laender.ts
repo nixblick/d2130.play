@@ -23,6 +23,8 @@ const ROH: Record<string, Roh> = {
   'Schleswig-Holstein': [72, 138, 69, 695, 2942, ['schwarz', 'gelb']],
   Thüringen: [88, 167, 49, 327, 784, ['schwarz', 'rot']],
 };
+/** Bundesregierung im ganzen Testmonat */
+export const BUND_REGIERUNG: Partei[] = ['schwarz', 'gelb'];
 export type WertId = 'arbeit' | 'armut' | 'co2' | 'solar' | 'wind';
 export type FilterId = 'regierung' | WertId;
 export interface Wert {

@@ -7,6 +7,11 @@ export const STAEDTE: [string, number, number][] = [
   ['Leipzig', 12.37, 51.34], ['Hannover', 9.73, 52.37], ['Nürnberg', 11.08, 49.45], ['Bremen', 8.8, 53.08],
   ['Dresden', 13.74, 51.05], ['Rostock', 12.1, 54.09], ['Erfurt', 11.03, 50.98],
 ];
+/** In welchem Land eine Stadt mit Fähnchen liegt */
+export const STADT_LAND: Record<string, string> = {
+  Berlin: 'Berlin', Stuttgart: 'Baden-Württemberg', Magdeburg: 'Sachsen-Anhalt', Hamburg: 'Hamburg', München: 'Bayern', Köln: 'Nordrhein-Westfalen', Frankfurt: 'Hessen',
+  Leipzig: 'Sachsen', Hannover: 'Niedersachsen', Nürnberg: 'Bayern', Bremen: 'Bremen', Dresden: 'Sachsen', Rostock: 'Mecklenburg-Vorpommern', Erfurt: 'Thüringen',
+};
 /** Rechnet Grad in Tischkoordinaten um (Kartenkacheln, Zoom 8). */
 export const punkt = (lo: number, la: number): [number, number] => {
   const r = (la * Math.PI) / 180;

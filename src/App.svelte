@@ -42,7 +42,8 @@
       };
       await neu.lade((a) => ich === bau && (anteil = a));
       if (ich !== bau) return;
-      lager.fahnenFarben = (l) => l.forEach(([g, p]) => neu.setzeFahne(g, PARTEI_FARBE[p]));
+      lager.fahnenFarben = (l) => l.forEach(([g, p]) => neu.setzeFahne(g, p.map((x) => PARTEI_FARBE[x])));
+      neu.setzeGerade(lager.baustein('gerade'));
       lager.tisch = neu;
       lager.zeigeTisch();
       (window as unknown as { __tisch: Tisch }).__tisch = neu;
@@ -64,6 +65,11 @@
   });
   $effect(() => {
     if (lager.tisch) lager.tisch.ruhig = e.wenigerBewegung;
+  });
+  $effect(() => lager.tisch?.setzeGerade(lager.baustein('gerade')));
+  $effect(() => {
+    void lager.baustein('farbfahnen');
+    if (lager.tisch && lager.z) lager.zeigeFahnen();
   });
 </script>
 

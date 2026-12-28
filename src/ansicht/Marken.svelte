@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { lager } from './lager.svelte';
-  import { ort, punkt, STAEDTE } from '../tisch/orte';
+  import { ort, punkt, STADT_LAND, STAEDTE } from '../tisch/orte';
   import { LEVEL_NAME, PARTEI_FARBE } from './namen';
   import { landWert, WERTE } from '../inhalte/laender';
   import Zeichen from './Zeichen.svelte';
@@ -76,7 +76,7 @@
     for (const [e, b, h] of masse) {
       const p = t.aufBild(Number(e.dataset.x), Number(e.dataset.y), Number(e.dataset.h));
       const stadt = e.dataset.art === 'stadt';
-      const x = p ? p.x - (stadt ? 0 : b / 2) : 0, y = p ? p.y - (e.dataset.art === 'punkt' || e.dataset.art === 'land' ? h / 2 : h + 14) : 0;
+      const x = p ? p.x - (stadt ? (e.classList.contains('links') ? b : 0) : b / 2) : 0, y = p ? p.y - (e.dataset.art === 'punkt' || e.dataset.art === 'land' ? h / 2 : h + 14) : 0;
       const kollidiert = stadt && voll.some(([a, c, d, f]) => x < a + d && x + b > a && y < c + f && y + h > c);
       const gut = p && x > -50 && y > 4 && x < innerWidth && y < innerHeight && !kollidiert && !(stadt && t.abstand > 1500 && e.dataset.gross !== '1');
       e.style.visibility = gut ? 'visible' : 'hidden';
@@ -113,9 +113,17 @@
   /** Länder mit eigenen Fragen. Ein Klick auf Land oder Hauptstadt öffnet sie */
   const ZIEL: Record<string, 'bund' | 'bw' | 'st'> = { Berlin: 'bund', 'Baden-Württemberg': 'bw', 'Sachsen-Anhalt': 'st' };
   const haupt = (n: string) => (z.phase === 'planen' && lager.zeigt('gebiete') ? lager.gebiete.find((g) => g.hauptstadt === n) : undefined);
+  /** Diese Schilder hängen links am Mast, rechts läge die Nadel von Berlin darauf */
+  const LINKS = ['Magdeburg'];
   const GROSS = ['Berlin', 'Hamburg', 'München', 'Köln', 'Frankfurt', 'Stuttgart', 'Leipzig', 'Magdeburg'];
 </script>
 
+{#snippet tuch(stadt: string)}
+  {#if lager.baustein('farbfahnen')}
+    {const wer = $derived(lager.fahne(STADT_LAND[stadt]!))}
+    <span class="tuch" role="img" aria-label="Es regiert: {wer.map((p) => lager.partei(p)).join(' und ')}">{#each wer as p (p)}<i style:background={PARTEI_FARBE[p]}></i>{/each}</span>
+  {/if}
+{/snippet}
 <div class="ebene" bind:this={ebene}>
   {#if abend || lager.schaut}
     {#each karten as k, i (i)}
@@ -149,8 +157,8 @@
     {const [x, y] = $derived(punkt(a, b))}
     {const g = $derived(haupt(n))}
     {#if g}
-      <button class={['stadt haupt', { an: g.id === lager.gebiet }]} data-art="stadt" data-gross="1" data-x={x} data-y={y} data-h="0" title="Fragen: {g.name}" onclick={() => lager.springe(g.id)}>{n}<b>{g.zahl}</b></button>
-    {:else}<div class="stadt" data-art="stadt" data-gross={GROSS.includes(n) ? '1' : '0'} data-x={x} data-y={y} data-h="0">{n}</div>{/if}
+      <button class={['stadt haupt', { an: g.id === lager.gebiet, links: LINKS.includes(n) }]} data-art="stadt" data-gross="1" data-x={x} data-y={y} data-h="0" title="Fragen: {g.name}" onclick={() => lager.springe(g.id)}>{@render tuch(n)}{n}<b>{g.zahl}</b></button>
+    {:else}<div class={['stadt', { links: LINKS.includes(n) }]} data-art="stadt" data-gross={GROSS.includes(n) ? '1' : '0'} data-x={x} data-y={y} data-h="0">{@render tuch(n)}{n}</div>{/if}
   {/each}
 </div>
 {#if amOrt}<Nadel ort={amOrt[0]} themen={amOrt[1]} bind:feld={nadel} zu={() => (offen = null)} />{/if}
@@ -160,6 +168,12 @@
   .ebene > * { position: absolute; left: 0; top: 0; visibility: hidden; }
   .stadt { background: #fff; font-weight: 600; font-size: 0.92rem; padding: 0.05rem 0.45rem 0.12rem; box-shadow: 0 2px 5px #0006; }
   .stadt::before { content: ''; position: absolute; left: 0; top: 0; width: 2px; height: calc(100% + 14px); background: #e9edf0; box-shadow: 1px 1px 2px #0008; }
+  .tuch { display: inline-flex; flex-direction: column; vertical-align: top; width: 1.7rem; height: 1.62rem; margin: -0.05rem 0.45rem -0.12rem -0.45rem; clip-path: polygon(0 0, 100% 0, 78% 50%, 100% 100%, 0 100%); }
+  .tuch i { flex: 1; }
+  .stadt.links { display: flex; flex-direction: row-reverse; }
+  .stadt.links::before { left: auto; right: 0; }
+  .stadt.links b { margin: 0 0.4rem 0 0; align-self: center; }
+  .links .tuch { margin: -0.05rem -0.45rem -0.12rem 0.45rem; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 22% 50%); }
   .haupt { pointer-events: auto; z-index: 2; }
   .haupt b { margin-left: 0.4rem; background: var(--rot); color: #fff; padding: 0 0.35rem; border-radius: 0.6rem; font-size: 0.85rem; }
   .haupt:hover, .haupt.an { background: #fff3b8; }
