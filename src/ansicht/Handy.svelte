@@ -79,6 +79,15 @@
     if (l.length) lager.raeumeWeg(l.map((n) => n.id));
     app = null;
   }
+  /** Gibt es in der App nichts mehr zu entscheiden, ist jeder Klick daneben „Zurück“. So muss niemand den kleinen Knopf treffen. */
+  function daneben(schirm: HTMLElement) {
+    const klick = (e: MouseEvent) => {
+      if (!app || (e.target as Element).closest('button, input, label, a, summary') || inhalt?.querySelector('.wahl button:not(:disabled), .faden, .ziel:not(.nebenbei)')) return;
+      zurueck();
+    };
+    schirm.addEventListener('click', klick);
+    return () => schirm.removeEventListener('click', klick);
+  }
   const antworte = (n: Nachricht, i: number) => lager.tue({ a: 'handy', id: n.id, wahl: i });
   const rest = $derived(handyRest(z));
   const liegt = $derived(nachholbar(z, inhalte));
@@ -102,7 +111,7 @@
 {/snippet}
 
 <aside class={['handy', { wackelt: wackelt && !lager.einstellungen.wenigerBewegung }]} aria-label="Handy">
-  <div class="schirm">
+  <div class="schirm" {@attach daneben}>
     {#if z.phase === 'abend' && lager.handyAus}<div class="dunkel">{still ? 'Aus.' : 'Aus. Die Welt dreht sich weiter, man hat es überprüft.'}</div>{:else}
     <div class="stand"><span>{uhr}</span><span>Akku {z.akku} %</span></div>
     {#if !app}
@@ -195,7 +204,7 @@
           <div class="n voll"><b>Welt-Thermometer</b><span class="gross">+0,9 °C</span><span>gegenüber 1850 bis 1900. Vier Wochen ändern daran nichts.</span></div>
           <div class="n voll"><b>CO₂ je Kopf in Deutschland</b><span class="gross">{komma(tonnen)} t</span><span>In echt 10,0 Tonnen, weltweit 4,9.</span></div>
           <div class="n voll"><b>Nachahmer</b><span class="gross">{z.nachahmer}</span><span>Was bei dir klappt, machen andere Länder nach. Erst das bewegt das Thermometer.</span></div>
-          <button class="n ziel" onclick={() => (lager.akte = 'klima-app')}><b>Woher kommen die Zahlen?</b></button>
+          <button class="n ziel nebenbei" onclick={() => (lager.akte = 'klima-app')}><b>Woher kommen die Zahlen?</b></button>
         {/if}
       </div>
     {/if}{/if}
@@ -224,7 +233,7 @@
   .apps svg { width: 100%; height: 100%; padding: 0.65rem; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .apps u { position: absolute; right: -0.35rem; top: -0.35rem; background: #d8341c; border-radius: 0.7rem; min-width: 1.25rem; height: 1.25rem; font-size: 0.82rem; font-weight: 700; font-style: normal; text-decoration: none; display: grid; place-items: center; }
   .kopf { display: flex; align-items: center; gap: 0.8rem; margin: 0.6rem 0; }
-  .kopf button { background: #fff2; padding: 0.35rem 0.8rem; border-radius: 1rem; font-weight: 600; font-size: 0.9rem; }
+  .kopf button { background: #fff2; padding: 0.35rem 0.8rem; border-radius: 1rem; font-weight: 600; }
   .kopf h2 { font-size: 1.2rem; }
   .inhalt { flex: 1; overflow-y: auto; min-height: 0; margin-right: -0.4rem; padding-right: 0.4rem; scrollbar-width: thin; scrollbar-color: #fff5 #0000; }
   .hinweis { font-size: 0.9rem; margin-bottom: 0.5rem; }

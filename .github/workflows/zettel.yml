@@ -7,7 +7,7 @@ permissions:
   issues: write
 jobs:
   etikett:
-    if: startsWith(github.event.issue.title, 'Lob:') || startsWith(github.event.issue.title, 'Kritik:')
+    if: startsWith(github.event.issue.title, 'Lob:') || startsWith(github.event.issue.title, 'Kritik:') || startsWith(github.event.issue.title, '[Lob]') || startsWith(github.event.issue.title, '[Kritik]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -16,4 +16,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NR: ${{ github.event.issue.number }}
           REPO: ${{ github.repository }}
-          ETIKETT: ${{ startsWith(github.event.issue.title, 'Lob:') && 'lob' || 'kritik' }}
+          ETIKETT: ${{ (startsWith(github.event.issue.title, 'Lob:') || startsWith(github.event.issue.title, '[Lob]')) && 'lob' || 'kritik' }}

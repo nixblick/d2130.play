@@ -17,6 +17,8 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium-browser',
   args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'],
 });
+/** Erfundene Adresse aus scripts/verify.sh. Der Test fängt sie ab, hinaus geht nichts */
+const DIENST = 'https://zettel.invalid/probe/feedback';
 const fehler = [];
 let schritt = 'Start';
 let sendungen = 0, wahr = 0, vorher = 0;
@@ -25,7 +27,7 @@ try {
   seite.setDefaultTimeout(8000);
   seite.on('pageerror', (e) => fehler.push(`${schritt}: ${e.message}`));
   seite.on('console', (m) => m.type() === 'error' && fehler.push(`${schritt}: ${m.text()}`));
-  seite.on('request', (r) => !r.url().startsWith(`http://127.0.0.1:${port}/`) && !/^(data|blob):/.test(r.url()) && fehler.push(`fremde Adresse: ${r.url()}`));
+  seite.on('request', (r) => !r.url().startsWith(`http://127.0.0.1:${port}/`) && r.url() !== DIENST && !/^(data|blob):/.test(r.url()) && fehler.push(`fremde Adresse: ${r.url()}`));
   await seite.addInitScript(([s, b]) => localStorage.setItem('game-d2130-einstellungen', localStorage.getItem('game-d2130-einstellungen') ?? JSON.stringify({ stufe: s, wenigerBewegung: s === 'sparsam', namen: { schwarz: 'Schwarzer Peter' }, bausteine: b })), [stufe, mit ? {} : { danach: false, nadeln: false, tischblick: false, einstieg: false }]);
   // Was der Browser gespeichert hat, je Platz
   const gespeichert = (platz) => seite.evaluate((p) => new Promise((gut) => {
@@ -45,6 +47,15 @@ try {
       const l = [...document.querySelectorAll('header > *,.level,.filter,section.land,.legende,.abend,.zettel,.plan')].map((e) => [e.className || 'header', e.getBoundingClientRect()]);
       return l.flatMap(([n, a], i) => l.slice(i + 1).filter(([, b]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map(([m]) => `${n} / ${m}`));
     });
+    // Der gelbe Zettel ist immer erreichbar und verdeckt keinen Knopf
+    const zettel = await seite.evaluate(() => {
+      const k = document.querySelector('.zettelknopf'), r = k?.getBoundingClientRect();
+      if (!r || document.querySelector('.nicht-im-bild')) return '';
+      if (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== k) return document.querySelector('[aria-label="Akte"], [aria-label="Einstellungen und Spielstände"]') ? '' : 'nicht anklickbar';
+      const zu = [...document.querySelectorAll('button')].find((b) => { const a = b.getBoundingClientRect(); return b !== k && a.width && b.checkVisibility() && a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom && b.closest('.schleier, .dialog, .handy, .level'); });
+      return zu ? `verdeckt „${zu.innerText.slice(0, 30)}“` : '';
+    });
+    if (zettel) fehler.push(`${schritt}, ${n}: gelber Zettel ${zettel}`);
     if (quer.length) fehler.push(`${schritt}: überdeckt sich: ${quer}`);
     if (raus.length) fehler.push(`${schritt}: ragt hinaus: ${raus}`);
     if (ordner) await seite.screenshot({ path: `${ordner}/${n}.jpg`, quality: 82, type: 'jpeg' });
@@ -131,6 +142,16 @@ try {
       const handy = await gespeichert('auto'), geister = handy.weg.filter((x) => !handy.gelesen.includes(x));
       if (getippt < 2) fehler.push(`Nur ${getippt} Meldungen je App zum Wegtippen, die Probe sagt nichts`);
       if (geister.length) fehler.push(`Weggetippt, aber noch ungelesen: ${geister.join()}`);
+      // Gibt es in einer App nichts zu entscheiden, ist ein Klick daneben „Zurück“. Beim Springen gibt es etwas, da nicht
+      const zurueck = seite.getByRole('button', { name: 'Zurück', exact: true });
+      for (const [app, geht] of [['Klima', true], ['Kalender', true], ['Springen', false]]) {
+        await seite.locator('.apps button', { hasText: app }).click();
+        const k = await seite.locator('.schirm .kopf').boundingBox();
+        await seite.mouse.click(k.x + k.width - 8, k.y + k.height / 2);
+        await seite.waitForTimeout(100);
+        if (!(await zurueck.count()) !== geht) fehler.push(`Klick daneben in „${app}“ ${geht ? 'geht nicht zurück' : 'schließt die App'}`);
+        if (await zurueck.count()) await zurueck.click();
+      }
     }
     // Links stehen nur Fragen aus dem Gebiet, das man gerade ansieht
     const zettel = seite.locator('.zettel .z'), titel = () => seite.locator('.zettel .z > b').allInnerTexts();
@@ -412,28 +433,62 @@ try {
   await klick('Was hast du bewirkt?');
   await bild('91-gruende');
   if (!(await seite.locator('.ende .grund').count())) fehler.push('Keine Gründe am Wahlabend');
-  // Der Testzettel nennt die Flächen auf dem Bildschirm, aber nicht, welcher Partei man sich nah fühlt
+  // Zettel: ohne Konto abschicken, mit Bild vom ganzen Bildschirm. Ohne eingebauten Dienst bleibt die Datei
   await klick('Sag uns, was nervt');
+  const foto = seite.locator('.foto img');
+  await foto.waitFor();
+  // Das Bild zeigt mehr als den Tisch: Wo auf dem Schirm das helle Blatt liegt, ist es auch im Bild hell
+  const hell = await foto.evaluate(async (e) => {
+    await e.decode();
+    const c = document.createElement('canvas'); c.width = e.naturalWidth; c.height = e.naturalHeight;
+    const s = c.getContext('2d'); s.drawImage(e, 0, 0);
+    const r = document.querySelector('.ende').getBoundingClientRect(), m = e.naturalWidth / innerWidth;
+    return [...s.getImageData((r.left + 12) * m, (r.top + 12) * m, 1, 1).data].slice(0, 3);
+  });
+  if (Math.min(...hell) < 200) fehler.push(`Auf dem Bildschirmfoto fehlt die Oberfläche: ${hell}`);
+  await bild('94-zettel');
+  const ab = seite.getByRole('button', { name: 'Abschicken' });
+  if (await ab.count()) {
+    const post = []; let antwort = 503;
+    await seite.route(DIENST, (r) => {
+      if (r.request().method() === 'POST') post.push(r.request().postDataJSON());
+      return r.fulfill({ status: antwort, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' }, contentType: 'application/json', body: JSON.stringify({ ok: antwort === 200 }) });
+    });
+    await klick('Das ist gut');
+    await seite.locator('form textarea').fill('Probe & Lob: „Äpfel“\nzweite Zeile');
+    await ab.click();
+    await seite.locator('.panne').waitFor();
+    if (!(await seite.locator('form textarea').inputValue()).includes('zweite Zeile')) fehler.push('Kommt der Zettel nicht an, ist der Text weg');
+    await bild('95-zettel-panne');
+    antwort = 200;
+    await ab.click();
+    await seite.locator('form textarea').waitFor({ state: 'detached' });
+    const [, z] = post;
+    if (post.length !== 2 || z.typ !== 'lob' || z.titel !== 'Probe & Lob: „Äpfel“' || !z.text.includes('zweite Zeile') || !z.zustand.includes('Rolle ')) fehler.push(`Zettel stimmt nicht: ${JSON.stringify(post).slice(0, 300)}`);
+    if (!z.bild?.startsWith('data:image/jpeg;base64,') || z.bild.length < 20_000) fehler.push('Am Zettel hängt kein Bild');
+    if (/partei|aktionen|Amt/i.test(z.zustand)) fehler.push('Der öffentliche Zettel verrät Partei, Amt oder Spielstand');
+    await klick('Sag uns, was nervt');
+    await seite.getByLabel(/Bildschirmfoto/).uncheck();
+    if (!(await ab.isDisabled())) fehler.push('Ein ganz leerer Zettel lässt sich abschicken');
+    await klick('Abbrechen');
+    await klick('Sag uns, was nervt');
+    // Aufmachen und lostippen, ohne vorher ins Feld zu klicken
+    await seite.keyboard.type('Ohne Bild');
+    await seite.getByLabel(/Bildschirmfoto/).uncheck();
+    await ab.click();
+    await seite.locator('form textarea').waitFor({ state: 'detached' });
+    if (post[2]?.typ !== 'kritik' || post[2].text !== 'Ohne Bild' || 'bild' in post[2]) fehler.push(`Zettel ohne Bild stimmt nicht: ${JSON.stringify(post[2])?.slice(0, 200)}`);
+    // Die Fehlschläge mit 503 meldet der Browser selbst in der Konsole, sie sind gewollt
+    for (let i = fehler.length; i--;) if (/status of 503/.test(fehler[i])) fehler.splice(i, 1);
+  } else await klick('Abbrechen');
+  // Als Datei: nennt die Flächen auf dem Bildschirm, aber nicht, welcher Partei man sich nah fühlt
+  await klick('Sag uns, was nervt');
+  await foto.waitFor();
   await seite.locator('form textarea').fill('Probe');
-  const [zettel] = await Promise.all([seite.waitForEvent('download'), klick('Zettel speichern')]);
+  const [zettel] = await Promise.all([seite.waitForEvent('download'), seite.getByRole('button', { name: /^(Als Datei|Zettel) speichern$/ }).click()]);
   const inhalt = readFileSync(await zettel.path(), 'utf8');
   if (!/ende[^<]*: -?\d+,-?\d+ bis/.test(inhalt)) fehler.push('Testzettel ohne Aufbau des Bildschirms');
   if (/Kompromisspartei|partei/i.test(inhalt.replace(/base64,[^"]*/, ''))) fehler.push('Testzettel verrät die Partei');
-  // Rückmeldung als Eintrag auf GitHub, wenn beim Bauen ein Repo genannt war. Der Test öffnet die Adresse nie wirklich
-  await klick('Sag uns, was nervt');
-  const github = seite.getByRole('button', { name: 'Auf GitHub öffnen' });
-  if (await github.count()) {
-    await seite.context().route('https://github.com/**', (r) => r.fulfill({ body: 'ok' }));
-    await klick('Das ist gut');
-    await seite.locator('form textarea').fill('Probe & Lob: „Äpfel“\nzweite Zeile');
-    await bild('94-zettel');
-    const [neuesFenster] = await Promise.all([seite.context().waitForEvent('page'), github.click()]);
-    await neuesFenster.waitForURL(/github/);
-    const u = new URL(neuesFenster.url()), text = u.searchParams.get('body') ?? '';
-    if (u.pathname !== '/beispiel/spiel/issues/new' || u.searchParams.get('title') !== 'Lob: Probe & Lob: „Äpfel“' || !text.includes('zweite Zeile') || !text.includes('Rolle ')) fehler.push(`Eintrag für GitHub stimmt nicht: ${u}`);
-    if (/partei|aktionen|Amt/i.test(text)) fehler.push('Der öffentliche Eintrag verrät Partei, Amt oder Spielstand');
-    await neuesFenster.close();
-  } else await klick('Abbrechen');
   // Nimmt der Browser die Grafik weg, hilft ein Knopf
   await seite.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await seite.getByRole('button', { name: 'Noch einmal versuchen' }).click();

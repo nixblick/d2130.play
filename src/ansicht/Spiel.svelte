@@ -119,7 +119,7 @@
   {#if z.phase === 'planen' && lager.sendungAn}<Sendung />{:else if z.phase === 'planen' && lager.morgen && lager.morgenblatt}<Morgen />{:else if lager.klingelt}<Anruf />{/if}
 {/if}
 {#if lager.zeigeEcht}<div class="echt">So war es wirklich</div>{/if}
-<button class="zettelknopf" onclick={() => (lager.testzettel = true)}>Das nervt / Das ist gut</button>
+{#if z.phase !== 'ende'}<button class="zettelknopf" onclick={() => (lager.testzettel = true)}>Das nervt / Das ist gut</button>{/if}
 {#if lager.akte}<Akte />{/if}
 {#if lager.menue}<Einstellungen zu={() => (lager.menue = false)} />{/if}
 {#if lager.testzettel}<Testzettel />{/if}
@@ -158,5 +158,6 @@
   .ton i { position: relative; background: linear-gradient(90deg, #2fa75f, #e8c55a 55%, #c23a22 80%, #6d1410); }
   .level .ton u { position: absolute; top: -0.25rem; bottom: -0.25rem; height: auto; width: 4px; margin-left: -2px; background: var(--tinte); outline: 1px solid #fff; transition: left 0.8s; }
   .echt { position: fixed; inset: 0; border: 0.6rem solid #f4f1e8; pointer-events: none; z-index: 4; display: flex; align-items: flex-start; justify-content: center; padding-top: 4.4rem; color: #fff; font-weight: 700; font-size: 1.4rem; text-shadow: 0 1px 6px #000, 0 0 12px #000; }
-  .zettelknopf { position: fixed; right: 1rem; top: 14.1rem; background: #f7e36a; padding: 0.4rem 0.8rem; font-weight: 600; font-size: 0.9rem; transform: rotate(-1.2deg); box-shadow: 1px 3px 5px #0005; z-index: 5; }
+  /* Über allem, was das Spiel zeigt: Kritik fällt einem mitten im Gespräch ein */
+  .zettelknopf { position: fixed; right: 1rem; top: 14.1rem; background: #f7e36a; padding: 0.4rem 0.8rem; font-weight: 600; font-size: 0.9rem; transform: rotate(-1.2deg); box-shadow: 1px 3px 5px #0005; z-index: 31; }
 </style>

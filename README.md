@@ -4,7 +4,7 @@ Ein politisches Aufbauspiel über Deutschland, gespielt auf einem Basteltisch. W
 
 **Spielbar ist der Testmonat:** 28. Februar bis 27. März 2011, mit zwei Landtagswahlen. Alle Texte sind Probetexte. Den Link zum Spielen im Browser findest du oben rechts auf dieser Seite. Gemacht für den PC, nicht fürs Handy.
 
-**Lob und Kritik:** im Spiel auf den gelben Zettel „Das nervt / Das ist gut“ klicken. Er öffnet hier einen fertigen Eintrag, den du nur noch abschickst.
+**Lob und Kritik:** im Spiel auf den gelben Zettel „Das nervt / Das ist gut“ klicken. Ein Satz reicht, ein Konto brauchst du nicht. Dein Text landet hier als [Eintrag](../../issues), ohne deinen Namen. Das Bildschirmfoto kannst du abwählen, es ist nicht öffentlich.
 
 **Ab 12 Jahren** (Einstufung durch den Anbieter): politische Themen, echtes Reaktorunglück. Keine Käufe, keine Werbung, kein Chat.
 
@@ -14,7 +14,7 @@ Du brauchst [Node.js](https://nodejs.org) ab Version 22 und einen Browser mit We
 npm install
 npm run spielen
 ```
-Dann http://127.0.0.1:5130 öffnen. Das Spiel lädt nichts aus dem Netz nach, Spielstände bleiben in deinem Browser.
+Dann http://127.0.0.1:5130 öffnen. Das Spiel lädt nichts aus dem Netz nach, Spielstände bleiben in deinem Browser. Verschickt wird nur ein Zettel, und nur, wenn du ihn abschickst. Wohin, sagt beim Bauen `VITE_ZETTEL`, ohne diese Angabe wird der Zettel eine Datei.
 
 ## Prüfen
 `npm run typecheck` und `npm test`. Das Spiel im Browser durchspielen: `npm run build && npm run durchspielen` (braucht Chromium, Pfad in `CHROMIUM`).

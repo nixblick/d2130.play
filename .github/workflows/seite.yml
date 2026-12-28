@@ -17,15 +17,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      # Die Nummer der Fassung steht auf der Startseite, stand.txt sagt genau, welcher Stand läuft
+      - run: STAND="$(git rev-list --count HEAD) vom $(TZ=Europe/Berlin date +%d.%m.%Y)" npm run build && git rev-parse HEAD > dist/stand.txt
         env:
           VITE_RUECKMELDUNG: ${{ github.repository }}
+          # Adresse des Dienstes, der Zettel ohne Konto annimmt. Leer: Der Zettel öffnet einen fertigen Eintrag auf GitHub
+          VITE_ZETTEL: ${{ vars.ZETTEL }}
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

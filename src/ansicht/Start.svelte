@@ -84,7 +84,7 @@
     {/if}
     {#if schritt}<button class="zurueck" onclick={() => schritt--}>Zurück</button>{/if}
     <p class="alter"><b>12</b><span>Ab 12 Jahren: politische Themen, echtes Reaktorunglück<br />Einstufung durch den Anbieter. Keine Käufe, keine Werbung, kein Chat</span></p>
-    <p class="klein fuss">Testfassung. Figuren, Gespräche und Wirkungen sind erfunden. Beide Wahlen und Fukushima gab es wirklich.{#if REPO}{' '}<a href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">Quelltext und Rückmeldungen</a>{/if}</p>
+    <p class="klein fuss">Testfassung. Figuren, Gespräche und Wirkungen sind erfunden. Beide Wahlen und Fukushima gab es wirklich.{#if REPO}{' '}<a href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">Quelltext und Rückmeldungen</a>{/if} Fassung {__STAND__}</p>
   </div>
 </div>
 {#if einst}<Einstellungen zu={() => (einst = false)} />{/if}

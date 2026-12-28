@@ -1,6 +1,11 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- Rückmeldung ohne Konto: Der gelbe Zettel geht mit einem Klick ab, das Bildschirmfoto zeigt alles, was zu sehen war, und lässt sich abwählen. Kommt er nicht an, bleibt der Text stehen
+- Der gelbe Zettel ist jetzt immer erreichbar. Mitten in Gesprächen, in der Sendung und bei Anrufen lag bisher etwas darüber
+- Handy: Gibt es in einer App nichts mehr zu entscheiden, geht jeder Klick daneben zurück (Rückmeldung Nr. 2)
+- Die Startseite nennt die Nummer der Fassung
+- `npm run veroeffentlichen` bringt den letzten Stand online und prüft, dass er dort wirklich läuft
 - Gegenprüfung durch eine zweite KI, jeder Befund nachgemessen (`docs/AUSTAUSCH-review.md`):
   - Per Nachricht Erledigtes wird an späteren leeren Tagen nicht mehr bestraft, Wiederkehrendes lässt sich wieder beantworten, zweite Gesprächsrunden gehen nicht mehr am Handy verloren
   - Beliebtheit macht Liegengebliebenes nicht mehr schlimmer, und die Antwort auf Fukushima zählt bei der Wahl immer voll
@@ -22,7 +27,7 @@
   - Beim ersten Spiel kommt nach und nach mehr dazu. Wer das Spiel kennt, sieht gleich alles
   - Gegengeprüft, vier Randfälle behoben: Karte an der Stecknadel bleibt zu, Klicks im Termin verschieben den Blick nicht, erster Tag bleibt auch nach dem Neuladen schlank, Abschalten im laufenden Spiel lässt nichts hängen
 - Entschieden: Du bist eine Person in sechs bis acht großen Momenten bis 2026 (`docs/momente.md`)
-- Vorbereitet zum Veröffentlichen, noch nichts öffentlich:
+- **Fassung 1 ist öffentlich** (28.12.2026): im Browser spielbar, Code unter AGPL-3.0, Texte und Figuren vorbehalten. Neu dafür:
   - Lob und Kritik öffnen auf Wunsch einen fertigen Eintrag auf GitHub, ohne Spielstand, Amt und Partei. Der Zettel als Datei bleibt
   - Alterseinstufung auf der Startseite, seit 01.06.2026 Pflicht
   - Der Export bringt mit, was GitHub zum Bauen und Ausliefern der Seite braucht
