@@ -20,6 +20,9 @@ const browser = await chromium.launch({
 /** Erfundene Adresse aus scripts/verify.sh. Der Test fängt sie ab, hinaus geht nichts */
 const DIENST = 'https://zettel.invalid/probe/feedback';
 const fehler = [];
+/** Wortlaut einer Antwort aus dem festen Stand. So bricht der Test nicht, wenn eine Antwort nur anders formuliert ist */
+const FRAGEN = JSON.parse(readFileSync('src/fragen/fragen.json', 'utf8')).fragen;
+const wortlaut = (frage, antwort) => FRAGEN.find((f) => f.id === frage).antworten.find((a) => a.id === antwort).text;
 let schritt = 'Start';
 let sendungen = 0, wahr = 0, vorher = 0;
 try {
@@ -318,7 +321,7 @@ try {
     }
     if (tag === 5) {
       // Wer schnell weiterklickt, sieht die Änderung am Level trotzdem nur kurz
-      await seite.locator('.dialog .antwort:not(:disabled)', { hasText: 'Mit den Betrieben Freistellung' }).first().click();
+      await seite.locator('.dialog .antwort:not(:disabled)', { hasText: wortlaut('s07', 'freistellung') }).first().click();
       await seite.locator('.level .neu').first().waitFor({ timeout: 2000 }).catch(() => fehler.push('Änderung am Level blitzt nicht auf'));
       await klick('Weiter');
       await seite.waitForTimeout(4300);
@@ -330,7 +333,33 @@ try {
         if (i < 2) await bild(`${tag}2-gespraech${i}`);
         // Vor der Antwort steht je nach Baustein nur, was sie dich selbst kostet, oder alles
         if (/Demokratie|Zusammenhalt|Finanzen|Wahl (Baden|Sachsen)/.test((await seite.locator('.dialog .antwort .w').allInnerTexts()).join())) vorher++;
-        await antwort.nth(i % (await antwort.count())).click();
+        const lage = () => seite.evaluate(() => {
+          const d = document.querySelector('.dialog'), rand = d.getBoundingClientRect().bottom + 4;
+          return { oben: d.scrollTop, verdeckt: [...d.querySelectorAll('.antwort')].filter((a) => a.getBoundingClientRect().bottom > rand).length, hinweis: d.querySelector('.mehr')?.innerText ?? '' };
+        });
+        const jetzt = await lage();
+        if (jetzt.oben) fehler.push(`${schritt}: Gespräch beginnt nicht oben`);
+        if (!jetzt.verdeckt !== !jetzt.hinweis) fehler.push(`${schritt}: ${jetzt.verdeckt} Antworten unter dem Rand, Hinweis „${jetzt.hinweis}“`);
+        if (tag === 1 && i === 0) {
+          // Sehr flaches Gespräch: Der Hinweis nennt, was fehlt, und ein Klick darauf zeigt es
+          const flach = await seite.addStyleTag({ content: '.dialog { min-height: 0 !important; max-height: 18rem !important; }' });
+          await seite.waitForTimeout(150);
+          const zu = await lage();
+          if (!zu.verdeckt || !zu.hinweis) fehler.push('Flaches Gespräch ohne Hinweis auf weitere Antworten');
+          else await seite.locator('.dialog .mehr').click();
+          await seite.waitForTimeout(150);
+          const auf = await lage();
+          if (auf.verdeckt || auf.hinweis) fehler.push(`Nach dem Klick auf den Hinweis fehlen noch ${auf.verdeckt} Antworten`);
+          await flach.evaluate((s) => s.remove());
+        }
+        const wahl = antwort.nth(i % (await antwort.count()));
+        if (tag % 2) await wahl.click();
+        else {
+          // Mit der Zifferntaste. Gezählt wird, was da steht, auch Gesperrtes
+          const satz = await seite.locator('.dialog .satz').innerText();
+          await seite.keyboard.press(String(await wahl.evaluate((e) => [...document.querySelectorAll('.dialog .antwort')].indexOf(e) + 1)));
+          if ((await seite.locator('.dialog .satz').innerText()) === satz) fehler.push(`${schritt}: Zifferntaste wählt keine Antwort`);
+        }
       } else if (await seite.locator('.dialog').count()) {
         if (await seite.locator('.dialog .knopf').count() && await seite.locator('.dialog .art').count()) wahr += await seite.locator('.dialog .wahr').count();
         if (i < 3) await bild(`${tag}3-ergebnis${i}`);

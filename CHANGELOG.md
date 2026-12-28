@@ -1,6 +1,11 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- Fragen 0.6.2: Keine Figur hat mehr einen Posten, den es genau einmal gab, Hintergründe stehen wieder im belegten Wortlaut, Rückblicke verraten kein Wahlergebnis. Auch der Anrufer vom Konzern heißt jetzt so
+- Alte Spielstände: Mit den neuen Fragen lassen sich Stände aus 0.5.2 oft nicht mehr laden, je weiter gespielt, desto seltener. Das Spiel sagt es und verliert nichts anderes
+- Fragen 0.6.0: 88 spielbare Fragen statt 79, je Rolle vier bis sechs Antworten, die Texte sind ausführlicher. 26 Gespräche gehen in eine zweite Runde, 13 Fragen folgen auf frühere Entscheidungen
+- Liegen Antworten unter dem Rand, steht im Gespräch „Noch 2 Antworten weiter unten“, ein Klick führt hin. Jede Runde beginnt wieder oben
+- Der Browsertest prüft diesen Hinweis in jedem Gespräch, wählt an jedem zweiten Tag mit den Zifferntasten und hängt nicht mehr am Wortlaut einer Antwort
 - Rückmeldung ohne Konto: Der gelbe Zettel geht mit einem Klick ab, das Bildschirmfoto zeigt alles, was zu sehen war, und lässt sich abwählen. Kommt er nicht an, bleibt der Text stehen
 - Das Bildschirmfoto verrät nicht, welcher Partei man sich nah fühlt. Der Browsertest vergleicht dafür Bilder mit verschiedenen Parteien
 - Der gelbe Zettel ist jetzt immer erreichbar. Mitten in Gesprächen, in der Sendung und bei Anrufen lag bisher etwas darüber

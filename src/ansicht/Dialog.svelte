@@ -26,9 +26,24 @@
     }
   }
   const weiter = () => lager.tue({ a: 'weiter' });
+  /** So viele Antworten liegen unter dem Rand. Ohne Hinweis bemerkt man sie nicht, wenn der Rand genau zwischen zwei Antworten liegt */
+  let unten = $state(0);
+  function sichte() {
+    const rand = blatt?.getBoundingClientRect().bottom ?? 0;
+    unten = [...(blatt?.querySelectorAll('.antwort') ?? [])].filter((a) => a.getBoundingClientRect().bottom > rand + 4).length;
+  }
+  /** Fenster, Schrift und Bausteine ändern die Höhe */
+  function messe(e: HTMLElement) {
+    const o = new ResizeObserver(sichte);
+    o.observe(e);
+    return () => o.disconnect();
+  }
   $effect(() => {
     void z.runde;
     blatt?.focus();
+    // Jede Runde beginnt oben, auch wenn man eben noch ganz unten geantwortet hat
+    blatt?.scrollTo(0, 0);
+    sichte();
   });
   function taste(e: KeyboardEvent) {
     if (e.repeat || lager.menue || lager.akte || lager.testzettel || (e.target instanceof Element && e.target.closest('input, select, textarea'))) return;
@@ -45,7 +60,7 @@
 
 <svelte:window onkeydown={taste} />
 {#if !lager.schaut}<div class="dunkel"></div>{/if}
-<div class={['dialog blatt', { schaut: lager.schaut }]} role="dialog" aria-label={t ? lager.text(t.titel) : p?.titel} tabindex="-1" bind:this={blatt}>
+<div class={['dialog blatt', { schaut: lager.schaut }]} role="dialog" aria-label={t ? lager.text(t.titel) : p?.titel} tabindex="-1" bind:this={blatt} onscroll={sichte} {@attach messe}>
   {#if t}
     <div class="links">
       <div class="fig"><Figur name={t.figur} farbe={FARBE_HEX[t.farbe]} /></div>
@@ -53,7 +68,7 @@
       <p>{lager.text(z.runde?.lage ?? t.lage)}</p>
       <span class="art" style:background="var(--{t.farbe})">{FARBE_NAME[t.farbe]}, {t.std} Std</span>
     </div>
-    <div class="rechts">
+    <div class="rechts" {@attach messe}>
       {#if z.runde}
         <p class="satz">{lager.text(z.runde.satz)}</p>
         {#if z.presseHeute && z.runde.presse}<p class="ruf"><b>Die Reporterin:</b> {lager.text(z.runde.presse)}</p>{/if}
@@ -66,6 +81,8 @@
           </button>
         {/each}
         {#if lager.baustein('danach') && z.tagNr === 0}<p class="klein">An den Antworten steht nur, was sie dich selbst kosten oder dir bringen. Was sie im Land bewirken, siehst du danach.</p>{/if}
+        <!-- Nur fürs Auge und die Maus: Mit Tab und Vorlesen erreicht man die Antworten ohnehin -->
+        {#if unten}<button class="mehr" tabindex="-1" aria-hidden="true" onclick={() => blatt?.scrollTo(0, blatt.scrollHeight)}>{unten === 1 ? 'Noch eine Antwort' : `Noch ${unten} Antworten`} weiter unten ▼</button>{/if}
       {:else if folge}
         <p class="satz">{lager.text(folge.rueckblick)}.</p>
         {#if folge.echt}<p class="echt">Kurs wie in echt. Es ändert sich nichts.</p>
@@ -123,6 +140,8 @@
   .antwort small { grid-column: 1/3; font-size: 0.96rem; color: var(--leise); }
   .antwort :global(.w) { grid-column: 1/3; }
   .antwort:disabled { border: 2px dashed #aaa292; background: #f1ecdd; color: #6a6558; }
+  /* Schwebt am unteren Rand und nimmt keinen Platz weg, sonst würde beim Verschwinden alles springen */
+  .mehr { display: block; position: sticky; bottom: 0.6rem; width: max-content; height: 2rem; margin: -2rem auto 0; padding: 0 1rem; border-radius: 1rem; background: var(--tinte); color: #fff; font-weight: 600; font-size: 0.95rem; box-shadow: 0 2px 8px #0006; }
   .folgen :global(.w) { font-size: 1.2rem; }
   .folgen, .echt { margin-bottom: 1.6rem; }
   .echt { font-size: 1.1rem; color: var(--leise); }
