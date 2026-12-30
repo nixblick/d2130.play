@@ -54,17 +54,22 @@ export const RUECKHALT_KNAPP = 30;
 const RUECKHALT_NACHT = 5;
 export const GEBIETE: Record<Gebiet, string> = { bund: 'Berlin', bw: 'Baden-Württemberg', st: 'Sachsen-Anhalt' };
 
+/** 0.13.0 wird 13, 1.2.0 wird 1002 */
+export const standNr = (v = '') => { const [a = 0, b = 0] = v.split('.').map(Number); return a * 1000 + b; };
+/** Ab hier haben Antworten einen Preis, und neue Fragen und Gespräche kommen dazu. Ältere Spiele laufen weiter wie bisher */
+export const STAND_PREIS = 13;
+
 export function neuesProtokoll(rolle: Rolle, tempo: Tempo, inhalte: Inhalte): Protokoll {
   return { fassung: inhalte.fassung, fragen: inhalte.fragenVersion, rolle, tempo, aktionen: [] };
 }
 
 export function anfang(p: Protokoll, inhalte: Inhalte): Zustand {
-  const tag = TAGE[p.tempo][0]!;
+  const tag = TAGE[p.tempo][0]!, stand = standNr(p.fragen);
   const ereignisse = inhalte.ereignisse.filter((e) => T(e.tag) <= tag).map((e) => e.id);
   return {
     sendung: null,
     woche: { ab: tag, stand: { level: { ...LEVEL_START }, bw: { ...ECHT_BW }, st: { ...ECHT_ST }, beliebt: BELIEBT_START, ton: TON_START }, liegen: [], ereignisse },
-    rolle: p.rolle, amt: null, rueckhalt: RUECKHALT_START, tempo: p.tempo, tagNr: 0, tag, phase: 'planen', rest: MINUTEN_JE_TAG,
+    rolle: p.rolle, amt: null, rueckhalt: RUECKHALT_START, tempo: p.tempo, ...(stand >= STAND_PREIS && { stand }), tagNr: 0, tag, phase: 'planen', rest: MINUTEN_JE_TAG,
     presseHeute: false, presseAbend: false, ohnePresseSerie: 0, plan: [], stelle: 0, runde: null, privatHeute: null, abend: ABEND_MINUTEN, amHandy: 0, gepostet: null, nah: NAH_START, beliebt: BELIEBT_START, ton: TON_START,
     level: { ...LEVEL_START }, presse: 50, akku: 80, bw: keinDelta(), st: keinDelta(), atom: 0, koalition: 0, nachahmer: 0,
     merkmale: [], gespielt: {}, antworten: {}, male: {}, geschrieben: {}, folgen: [], tisch: [], druck: {}, liegen: [], handyFertig: {},
@@ -121,13 +126,15 @@ function roh(inhalte: Inhalte, id: string) {
   return v.get(id)!;
 }
 
-/** Zeitlose Fragen bleiben im Spieljahr länger offen. Nach ihrer eigentlichen Zeit stellt man sie dem Menschen, nicht dem Amt */
-const alltag = (z: Zustand, t: { laenger?: string; bis?: string }) => !!z.jahr && !!t.laenger && z.tag > t.bis!;
-const wo = (z: Zustand, t: { laenger?: string; bis?: string; gebiet?: Gebiet }) => (alltag(z, t) ? undefined : t.gebiet);
+type Alltag = { laenger?: string; bis?: string; alltag?: true };
+/** Alltagsfragen stellt man dem Menschen, nicht dem Amt. Zeitlose bleiben im Spieljahr länger offen und zählen nach ihrer eigentlichen Zeit dazu */
+export const alltag = (z: Zustand, t: Alltag) => !!z.jahr && (!!t.alltag || (!!t.laenger && z.tag > t.bis!));
+const wo = (z: Zustand, t: Alltag & { gebiet?: Gebiet }) => (alltag(z, t) ? undefined : t.gebiet);
 
 const offen = (z: Zustand, t: Thema, inhalte: Inhalte) => {
+  if ((t.seit ?? 0) > (z.stand ?? 0)) return false;
   const f = roh(inhalte, t.id);
-  if (!kommt(inhalte.fragen, alltag(z, t) ? { ...f, zeit: { ...f.zeit, bis: t.laenger! } } : f, lage(z, inhalte, wo(z, t)))) return false;
+  if (!kommt(inhalte.fragen, alltag(z, t) ? { ...f, zeit: { ...f.zeit, bis: t.laenger ?? t.bis } } : f, lage(z, inhalte, wo(z, t)))) return false;
   const zuletzt = z.gespielt[t.id];
   return zuletzt === undefined || (t.wieder !== undefined && z.tagNr - zuletzt >= t.wieder);
 };
@@ -198,7 +205,13 @@ export function gesperrt(z: Zustand, a: Antwort): string | null {
   if (a.beschluss && !a.echt && z.rueckhalt < RUECKHALT_KNAPP) return `Dafür fehlt dir der Rückhalt der Koalition: ${z.rueckhalt}, nötig sind ${RUECKHALT_KNAPP}`;
   return grundGesperrt(a, lage(z));
 }
-export const sichtbar = (z: Zustand, r: Runde | Thema) => antwortenFuer(r, rolleIn(z, wo(z, r)));
+/** Die Antworten, die deine Rolle hier hat, mit ihrem Preis. Alle Wege führen hier durch: Tisch, Handy und Vorschau */
+export const sichtbar = (z: Zustand, r: Runde | Thema): Antwort[] => antwortenFuer(r, rolleIn(z, wo(z, r))).map((a) => (a.preis && z.stand ? { ...a, w: mitPreis(a.w, a.preis) } : a));
+function mitPreis(w: Wirkung, preis: NonNullable<Antwort['preis']>): Wirkung {
+  const level = { ...w.level };
+  for (const k of LEVEL) if (preis[k]) level[k] = (level[k] ?? 0) + preis[k];
+  return { ...w, level };
+}
 
 /** Reihenfolge fürs Auge: je Frage anders, aber immer gleich. Sonst stünde der echte Kurs stets oben. */
 export function gemischt<A extends { id: string }>(frage: string, liste: readonly A[]): A[] {

@@ -29,6 +29,13 @@
   /** Steht zu einem der Posten schon etwas auf dem Blatt, ist die Zahl daneben kleiner als im Text der Antwort */
   const schonDran = (a: Antwort) => [...(a.w.jahr?.subvention ?? []), ...(a.w.jahr?.steuer ?? [])].some((s) => aktiv(lager.jahr!.jahr, s.id));
   const folge = $derived(z.phase === 'termin' && !z.runde ? z.folgen.at(-1)! : null);
+  /** Einfach: Die Folge samt Haken steht erst nach der Antwort da. So sieht man, woher das Minus kommt */
+  const haken = $derived.by(() => {
+    if (!folge || !t || !lager.einfach || folge.echt) return null;
+    let l = t.antworten, a: Antwort | undefined;
+    for (const id of z.antworten[t.id]?.split('.').slice(1) ?? []) l = (a = l.find((x) => x.id === id))?.weiter?.antworten ?? [];
+    return a ? a.f + (/[.!?“]$/.test(a.f) ? '' : '.') : null;
+  });
   const gewirkt = $derived(folge && lager.jahr && !istStill(z.tag) ? ausLetzte(lager.jahr) : null);
   let blatt = $state<HTMLDivElement>();
   /** Einfach: höchstens drei Antworten, keine gesperrten. Der Rest liegt hinter einem Knopf */
@@ -110,6 +117,7 @@
         {#if unten}<button class="mehr" tabindex="-1" aria-hidden="true" onclick={() => blatt?.scrollTo(0, blatt.scrollHeight)}>{unten === 1 ? 'Noch eine Antwort' : `Noch ${unten} Antworten`} weiter unten ▼</button>{/if}
       {:else if folge}
         <p class="satz">{lager.text(folge.rueckblick)}.</p>
+        {#if haken}<p class="haken">{lager.text(haken)}</p>{/if}
         {#if gewirkt && !lager.einfach}<div class="kasse"><Effekt e={gewirkt} level={false} zeile /></div>{/if}
         {#if folge.echt && !gewirkt}<p class="echt">Kurs wie in echt. Es ändert sich nichts.</p>
         {:else}<div class="folgen"><Wirkung gut={folge.gut} schlecht={folge.schlecht} mehr={folge.mehr} /></div>{/if}
@@ -135,6 +143,7 @@
 </div>
 
 <style>
+  .haken { font-size: 1.12rem; line-height: 1.4; margin: -0.4rem 0 0.8rem; max-width: 46rem; }
   .wahr { background: var(--holz); padding: 0.7rem 0.9rem; border-radius: 3px; line-height: 1.4; margin-bottom: 1.4rem; }
   .wahr b { display: block; }
   .wahr a { margin-right: 0.8rem; }

@@ -155,7 +155,8 @@ describe('Inhalte', () => {
     }
   });
   it('Jedes Thema kommt in mindestens einem Tempo vor, Fristen in jedem', () => {
-    for (const t of inhalte.themen) {
+    // Fragen, die erst nach dem Testmonat oder vor ihm liegen, gehören ins Spieljahr
+    for (const t of inhalte.themen.filter((x) => !x.alltag)) {
       const da = TEMPI.filter((x) => TAGE[x].some((d) => d >= t.von && d <= t.bis));
       expect(da.length, t.id).toBeGreaterThan(t.frist ? 2 : 0);
     }

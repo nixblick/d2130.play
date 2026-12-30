@@ -309,4 +309,48 @@ const BERLIN = fuer(ALLE, [
     ['ball', 'Mit einem Schneeball-Bild antworten', 'Er lacht. {gelb} fragt, warum sie kein Bild bekommen haben.', { partner: { schwarz_sued: 3, gelb: -4 }, nah: 2 }] ] },
 ]);
 
-export const hinterzimmer: Hintergespraech[] = [...REGIERUNG, ...OPPOSITION, ...LAND, ...FREI, ...BERLIN];
+/** Seit der normale Mensch das ganze Jahr spielt, braucht er mehr Leute, die ihm begegnen. `seit`: Nur in neuen Spielen, sonst meldete sich in alten Ständen jemand anderes */
+const FREI_NEU = fuer(['frei', 'land'], ([
+  { id: 'f22', bis: '2011-02-27', partei: null, wie: 'Zufall', wo: 'Gehweg, spiegelglatt', wer: 'Die alte Dame aus Nummer 7', satz: '„Der eine streut Salz, der andere streut Asche, und ich liege dazwischen. Haben Sie eine Schaufel?“', a: [
+    ['schaufel', 'Jeden Morgen mitstreuen', 'Bis Februar kennst du alle Hunde der Straße. Und ihren Tee.', { level: { zusammenhalt: 3 }, akku: -7 }],
+    ['amt', 'Beim Ordnungsamt anrufen', 'Am nächsten Tag liegt Salz. Und ein Brief beim Nachbarn.', { level: { wohlstand: 1, zusammenhalt: -2 }, akku: -1 }] ] },
+  { id: 'f23', bis: '2011-02-27', partei: 'dunkelrot', wie: 'Kaffee', wo: 'Volkssolidarität, Kaffee 80 Cent', wer: 'Eine Rentnerin, {dunkelrot}', satz: '„Meine Heizung kostet mehr als mein Essen. Soll ich jetzt frieren oder abnehmen?“', a: [
+    ['antrag', 'Mit ihr den Antrag auf Hilfe ausfüllen', 'Elf Seiten. Auf Seite neun lacht ihr beide.', { level: { zusammenhalt: 2 }, akku: -6, netz: { dunkelrot: 1 } }],
+    ['fenster', 'Ihr die Fenster abdichten', 'Es zieht nicht mehr. Die Rechnung kommt trotzdem.', { level: { klima: 2 }, akku: -5, nah: 1 }] ] },
+  { id: 'f24', bis: '2011-02-27', partei: 'gelb', wie: 'Anruf', wo: 'Mittagspause', wer: 'Dein alter Schulfreund, {gelb}', satz: '„Ich mache mich selbstständig, mit Hundekuchen. Leihst du mir fünfhundert Euro oder sagst du mir die Wahrheit?“', a: [
+    ['geld', 'Das Geld leihen', 'Es gibt jetzt Hundekuchen in Knochenform. Dein Konto hat eine Lücke in Knochenform.', { nah: 5, level: { wohlstand: 1 }, akku: -4 }],
+    ['wahrheit', 'Die Wahrheit sagen', 'Er schweigt lange. Im Mai bedankt er sich, etwas knapp.', { nah: -4, level: { demokratie: 1 }, beliebt: 1 }] ] },
+  { id: 'f25', von: '2011-03-26', bis: '2011-05-11', partei: 'gruen', wie: 'Zufall', wo: 'Radweg, plötzlich zu Ende', wer: 'Ein Radler mit Anhänger, {gruen}', satz: '„Hier hört der Weg auf, einfach so. Wie bei einem schlechten Witz. Machst du mit? Wir malen heute Nacht weiter.“', a: [
+    ['malen', 'Mitmalen', 'Der Strich ist krumm und zwei Tage lang da. Alle fahren drauf.', { level: { luft: 3, demokratie: -2 }, netz: { gruen: 1 }, akku: -5 }],
+    ['antrag', 'Einen Antrag vorschlagen', 'Er seufzt, du schreibst. In zwei Jahren ist hier ein gerader Strich.', { level: { luft: 1, demokratie: 1 }, partner: { gruen: -2 } }] ] },
+  { id: 'f26', von: '2011-03-26', bis: '2011-06-29', partei: 'schwarz', wie: 'Zufall', wo: 'Baumarkt, Gang 14', wer: 'Ein Hausbesitzer, {schwarz}', satz: '„Erst soll ich dämmen, dann lüften, dann tauschen. Ich wollte eigentlich nur eine Dichtung. Was machen Sie denn?“', a: [
+    ['daemmen', 'Zum Dämmen raten', 'Er dämmt. Drei Jahre lang erzählt er dir, was es kostet.', { level: { klima: 3, wohlstand: -1 }, beliebt: -2 }],
+    ['dichtung', 'Ihm die Dichtung suchen', 'Gang 15, unten links. Er ist gerührt.', { nah: 1, beliebt: 3 }] ] },
+  { id: 'f27', von: '2011-05-13', bis: '2011-06-29', partei: null, wie: 'Nachricht', wo: 'Aus der Familiengruppe', wer: 'Deine Schwester', satz: '„Kannst du Samstag die Kinder nehmen? Alle drei. Und den Hasen. Der Hase beißt.“', a: [
+    ['ja', 'Ja, auch den Hasen', 'Der Hase beißt. Es war trotzdem der schönste Samstag im Mai.', { nah: 7, akku: -8 }],
+    ['halb', 'Die Kinder ja, der Hase nein', 'Der Hase kommt zu Oma. Oma beißt nicht zurück, erzählt es aber allen.', { nah: 3, akku: -4 }],
+    ['nein', 'Absagen und ausschlafen', 'Du schläfst bis zehn. Um elf kommt ein Foto vom Hasen.', { akku: 6, nah: -5 }] ] },
+  { id: 'f28', von: '2011-05-13', bis: '2011-09-05', partei: 'dunkelrot', wie: 'Zufall', wo: 'Baustelle, zwölf Uhr, 34 Grad', wer: 'Ein Leiharbeiter, {dunkelrot}', satz: '„Der neben mir macht dasselbe und verdient ein Drittel mehr. Soll ich was sagen? Dann bin ich morgen woanders.“', a: [
+    ['rat', 'Ihm den Betriebsrat zeigen', 'Er geht hin. Der Betriebsrat hatte keine Ahnung, dass es ihn gibt.', { level: { zusammenhalt: 2, demokratie: 1 }, akku: -5 }],
+    ['wasser', 'Ihm Wasser holen und zuhören', 'Er redet zehn Minuten. Der neben ihm hört auch zu.', { nah: 2, level: { zusammenhalt: 1 }, akku: -1 }] ] },
+  { id: 'f29', von: '2011-07-07', bis: '2011-09-05', partei: 'rot', wie: 'Zufall', wo: 'Raststätte, Hinfahrt', wer: 'Eine Lkw-Fahrerin, {rot}', satz: '„Ich schlafe hier, weil es keinen Parkplatz gibt, und zahle fürs Klo. Fahren Sie in den Urlaub? Grüßen Sie ihn.“', a: [
+    ['kaffee', 'Sie zum Frühstück einladen', 'Sie erklärt dir ganz Europa anhand von Rasthöfen. Ihr kommt spät an.', { netz: { rot: 1 }, level: { zusammenhalt: 1 }, nah: -2 }],
+    ['schreiben', 'Dem Verkehrsamt wegen der Parkplätze schreiben', 'Man dankt für den Hinweis. Im Herbst werden zwölf Plätze gemalt.', { level: { wohlstand: 2, klima: -1 }, akku: -4 }] ] },
+  { id: 'f30', von: '2011-09-07', bis: '2011-11-05', partei: 'gruen', wie: 'Kaffee', wo: 'Reparaturtreff im Gemeindehaus', wer: 'Eine Ingenieurin, {gruen}', satz: '„Der Toaster hat eine Schraube, die es nicht gibt. Jemand wollte, dass man ihn wegwirft. Hältst du mal fest?“', a: [
+    ['festhalten', 'Festhalten, den ganzen Abend', 'Der Toaster lebt. Ihr riecht beide nach Toast.', { level: { klima: 2, wohlstand: 1 }, akku: -6 }],
+    ['neu', 'Einen neuen kaufen und ihr den alten schenken', 'Sie baut daraus eine Lampe. Du hast einen Toaster, der piept.', { level: { klima: -1 }, akku: 2, beliebt: 1 }] ] },
+  { id: 'f31', von: '2011-09-07', bis: '2011-11-24', partei: null, wie: 'Zufall', wo: 'Fundbüro', wer: 'Der Mann hinter dem Schalter', satz: '„Vierzig Schirme, elf Gebisse und ein Umschlag mit zweitausend Euro. Den hat ein Junge gebracht. Was sagt man dem?“', a: [
+    ['zeitung', 'Dass er in die Zeitung gehört', 'Er steht drin, mit Zahnlücke. Am nächsten Tag kommen drei Leute, denen das Geld gehört.', { level: { zusammenhalt: 3, demokratie: -1 }, akku: -3 }],
+    ['danke', 'Danke, und zwar persönlich', 'Er wird rot. Seine Oma auch.', { nah: 2, level: { zusammenhalt: 1 } }] ] },
+  { id: 'f32', von: '2011-10-22', bis: '2011-12-15', partei: 'gelb', wie: 'Zufall', wo: 'Warteschlange bei der Post', wer: 'Eine Ladenbesitzerin, {gelb}', satz: '„Die Leute probieren bei mir die Schuhe an und bestellen sie dann im Netz. Ich bin jetzt ein Museum.“', a: [
+    ['kaufen', 'Bei ihr kaufen, sofort', 'Die Schuhe drücken ein bisschen. Das Gewissen nicht.', { level: { wohlstand: 2 }, akku: -2, beliebt: 1 }],
+    ['netz', 'Ihr beim eigenen Netzladen helfen', 'Nach vier Abenden kommt die erste Bestellung. Aus ihrer eigenen Straße.', { level: { wohlstand: 3 }, akku: -8 }] ] },
+  { id: 'f33', von: '2011-11-26', bis: '2011-12-30', partei: 'rot', wie: 'Anruf', wo: 'Am dritten Advent', wer: 'Eine Kassiererin, {rot}', satz: '„Ich soll Heiligabend bis achtzehn Uhr kassieren. Wer kauft denn da noch was? Sagen Sie mir das!“', a: [
+    ['vorher', 'Alle bitten, vorher einzukaufen', 'Am 23. ist die Hölle los. Am 24. liest sie an der Kasse ein Buch.', { level: { zusammenhalt: 2, wohlstand: -1 }, akku: -3 }],
+    ['besuch', 'Ihr um fünf Kekse an die Kasse bringen', 'Hinter dir steht einer mit Batterien. Ihr singt zu dritt.', { nah: 2, level: { zusammenhalt: 1 }, akku: -2 }] ] },
+  { id: 'f34', von: '2011-09-30', bis: '2011-12-28', partei: 'gruen', wie: 'Zufall', wo: 'Bahnsteig, Gleisänderung', wer: 'Ein Schaffner nach Feierabend, {gruen}', satz: '„Heute hat mich nur einer angeschrien. Das war ein guter Tag. Warum fahren Sie eigentlich noch mit uns?“', a: [
+    ['loben', 'Ein Lob an die Bahn schreiben, mit seinem Zugnamen', 'Es hängt jetzt im Pausenraum. Es ist das einzige.', { level: { zusammenhalt: 2 }, akku: -3, beliebt: 1 }],
+    ['ehrlich', 'Sagen, was besser werden muss', 'Er schreibt mit. Auf seiner Liste steht schon alles, seit Jahren.', { level: { luft: 2 }, nah: -1, akku: -2 }] ] },
+] as Roh[]).map((g) => ({ ...g, seit: 13 })));
+
+export const hinterzimmer: Hintergespraech[] = [...REGIERUNG, ...OPPOSITION, ...LAND, ...FREI, ...FREI_NEU, ...BERLIN];

@@ -11,7 +11,7 @@ export interface Wirkung {
 export interface Antwort {
   id: string; text: string; folge: string; rueckblick?: string; handlung?: string; fuer?: string[]; echt?: true;
   klang?: 'laut' | 'kompromiss' | 'ruhig'; presse?: Presse; braucht?: { merkmal: string; sonst: string }; spart?: number;
-  wirkung?: Wirkung; merkt?: string[]; weiter?: Runde; warum?: string; quelle?: string;
+  wirkung?: Wirkung; /** Kommt in Spielen ab Fassung 0.13.0 zu den Werten dazu, immer minus */ preis?: Record<string, number>; merkt?: string[]; weiter?: Runde; warum?: string; quelle?: string;
   spaeter?: { wert: string; gebiet?: string; staerke: number; nach_jahren: number; form: string; jahre?: number }[];
   // Nur im Spieljahr 2011, siehe docs/format.md
   zusage?: { an: string; faellig: string; text: string }; haelt?: string[]; schritt?: string;
@@ -20,8 +20,8 @@ export interface Runde { satz: string; zwischenruf?: string; antworten: Antwort[
 export interface Frage extends Runde {
   /** Worum es geht, in Alltagssprache. Entwürfe haben das noch nicht */
   worum?: string;
-  id: string; titel: string; reife: 'entwurf' | 'probe' | 'gut'; thema: string; gebiet: string; ort: string; fuer: string[]; presse?: Presse;
-  zeit: { von: string; bis: string; laenger?: string; stunden: number; art?: 'wartet' | 'heute' | 'sonst'; frist?: true; wieder?: number };
+  id: string; /** nur in Spielen, die mit dieser Fassung oder später begannen */ seit?: string; titel: string; reife: 'entwurf' | 'probe' | 'gut'; thema: string; gebiet: string; ort: string; fuer: string[]; presse?: Presse;
+  zeit: { von: string; bis: string; laenger?: string; alltag?: true; stunden: number; art?: 'wartet' | 'heute' | 'sonst'; frist?: true; wieder?: number };
   folgt_auf?: string[]; nicht_nach?: string[]; auch_ohne_dich?: true; stille_tage?: true;
   person: { name: string; rolle: string; lage: string };
   varianten?: { nach: string[]; lage?: string; satz?: string; zwischenruf?: string }[];

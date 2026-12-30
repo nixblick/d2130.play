@@ -2,12 +2,16 @@ import { LEVEL, LEVEL_START } from '../regeln/spiel';
 import type { Zustand } from '../regeln/typen';
 
 export type Urteil = 'gleich' | 'schlechter' | 'anders' | 'etwas' | 'deutlich';
-/** Ab so vielen Zehntelpunkten je Entscheidung ist es „deutlich besser“. Blindes Klicken bringt im Schnitt rund 5, kluges rund 10 */
-export const DEUTLICH = 8;
+/**
+ * Zehntelpunkte je Entscheidung. Seit die Antworten einen Preis haben, bringt blindes Klicken rund 0 bis 2, kluges 6 bis 9.
+ * Ein winziges Plus heißt deshalb nicht mehr „besser“. In älteren Ständen ohne Preise brachte schon blindes Klicken 5, dort gilt der alte Maßstab
+ */
+export const MASS = { neu: { kaum: 3, deutlich: 5 }, alt: { kaum: 0, deutlich: 8 } };
 /** Der eine Satz am Ende des einfachen Spiels. Er rechnet nichts Neues, er fasst nur die sechs Balken zusammen */
-export function urteil(z: Pick<Zustand, 'level' | 'folgen'>): Urteil {
-  const d = LEVEL.map((k) => z.level[k] - LEVEL_START[k]), summe = d.reduce((a, b) => a + b, 0);
+export function urteil(z: Pick<Zustand, 'level' | 'folgen' | 'stand'>): Urteil {
+  const d = LEVEL.map((k) => z.level[k] - LEVEL_START[k]), summe = d.reduce((a, b) => a + b, 0), m = MASS[z.stand ? 'neu' : 'alt'];
   if (d.every((x) => !x)) return 'gleich';
-  if (summe <= 0) return summe ? 'schlechter' : 'anders';
-  return summe >= DEUTLICH * z.folgen.length ? 'deutlich' : 'etwas';
+  if (summe < 0) return 'schlechter';
+  if (!summe || summe < m.kaum * z.folgen.length) return 'anders';
+  return summe >= m.deutlich * z.folgen.length ? 'deutlich' : 'etwas';
 }

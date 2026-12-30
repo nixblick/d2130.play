@@ -28,7 +28,7 @@ describe('Platz im Bund', () => {
     expect(tueJahr(land, { a: 'platz', platz: 'opposition' }, inhalte).amt).toBe('frei');
   });
   it('Fragen zu Geld und Macht sieht je Rolle nur, wer gemeint ist. In den Ländern ist man ohne Amt ein Mensch wie jeder', () => {
-    for (const rolle of ['bundesregierung', 'bundesopposition', 'umwelt'] as JahrRolle[]) for (const t of tagesThemen(am('2011-06-06', rolle), inhalte)) expect(t.fuer, t.id).toContain(t.laenger && rolle !== 'umwelt' ? 'mensch' : rolle);
+    for (const rolle of ['bundesregierung', 'bundesopposition', 'umwelt'] as JahrRolle[]) for (const t of tagesThemen(am('2011-06-06', rolle), inhalte)) expect(t.fuer, t.id).toContain((t.laenger || t.alltag) && rolle !== 'umwelt' ? 'mensch' : rolle);
   });
 });
 

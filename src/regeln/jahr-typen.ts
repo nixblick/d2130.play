@@ -87,6 +87,8 @@ export interface HinterWirkung {
   akku?: number; nah?: number; beliebt?: number; ton?: number; rueckhalt?: number;
 }
 export interface Hintergespraech {
+  /** nur in Spielen ab dieser Fassung der Fragen, siehe standNr */
+  seit?: number;
   id: string; fuer: HinterKreis[]; von?: string; bis?: string; partei: PartnerId | null; wie: 'Anruf' | 'Kaffee' | 'Flur' | 'Nachricht' | 'Zufall'; wo: string; wer: string; satz: string;
   wenn?: { lage?: HinterLage[]; regiert?: PartnerId; draussen?: PartnerId; /** du hast diesen Posten ganz oder teilweise gestrichen */ gestrichen?: string; /** du hast schon einen Draht dorthin */ draht?: PartnerId };
   antworten: { id: string; t: string; f: string; w: HinterWirkung }[];

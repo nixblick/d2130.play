@@ -6,7 +6,7 @@
   /** Einfach spielen: zeigt am ersten Morgen mit einem Lichtkegel, was wo liegt. Ein Satz je Halt, immer derselbe Knopf */
   const HALTE = $derived<[ziel: string, titel: string, text: string][]>([
     ['header .uhr', 'Oben links: heute', 'Das ist der Tag. Jeden Morgen warten neue Fragen auf dich.'],
-    ...(lager.jahr ? [['header .kasse', 'Daneben: das Geld', 'Antippen, wenn du mehr ausgeben oder sparen willst.'] as [string, string, string]] : []),
+    ...(lager.amt || lager.jahr?.jahr.bund === 'regierung' ? [['header .kasse', 'Daneben: das Geld', 'Antippen, wenn du mehr ausgeben oder sparen willst.'] as [string, string, string]] : []),
     ['.level', lager.amt ? 'Oben rechts: das Land' : 'Oben rechts: Deutschland', 'So geht es dem Land. Langer Balken heißt: läuft gut.'],
     ['.handy', 'Unten rechts: dein Handy', 'Hier schreibt man dir. Antworte, wenn du magst.'],
     ['.plan .reihe', 'Unten: dein Tag', 'Diese Leute wollen heute etwas von dir. Passt dir eine Frage nicht, tippst du sie an und tauschst.'],

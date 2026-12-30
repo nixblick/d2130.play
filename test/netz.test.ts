@@ -40,7 +40,7 @@ describe('Gespräche in den Wochen dazwischen', () => {
       expect(alle.some((k) => (y[k] ?? 0) > (x[k] ?? 0)), `${g.id}: „${a.t}“ schlägt „${b.t}“ in allem`).toBe(true);
     }
   });
-  const WER: [string, JahrRolle, LandId | undefined, number][] = [['regierung', 'bundesregierung', undefined, 18], ['opposition', 'bundesopposition', undefined, 12], ['frei', 'mensch', undefined, 10], ['land bw', 'mensch', 'bw', 12], ['land st', 'mensch', 'st', 12]];
+  const WER: [string, JahrRolle, LandId | undefined, number][] = [['regierung', 'bundesregierung', undefined, 18], ['opposition', 'bundesopposition', undefined, 12], ['frei', 'mensch', undefined, 24], ['land bw', 'mensch', 'bw', 12], ['land st', 'mensch', 'st', 12]];
   for (const [name, rolle, start, wenigstens] of WER)
     it(`In jedem Sprung über zwei Wochen meldet sich jemand, solange der Vorrat reicht: ${name}`, () => {
       const land: JahrArt = { ...WIE_IN_ECHT, ...(start && { start }) };

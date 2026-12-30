@@ -245,6 +245,8 @@ class Lager {
     this.merkeEinstellungen();
     if (!this.z) return;
     this.neuAlles = a === 'alles' && vorher === 'einfach';
+    // Beim Umschalten springt nichts dazwischen: Der Weg zurück liegt offen da
+    if (this.neuAlles) this.morgen = false;
     this.rundgang = null;
     if (a === 'alles') return;
     // Was dadurch verschwindet, darf nicht eingeschaltet zurückbleiben
@@ -265,7 +267,7 @@ class Lager {
   /** Ein Spiel für den Anfang: kurze Fassung, mit Rundgang. Wer ein Land regiert, sitzt gleich im Amt */
   neuEinfach(was: 'mensch' | 'bund' | LandId) {
     this.setzeAnsicht('einfach');
-    if (was === 'mensch') this.neu('mensch', 'zuegig');
+    if (was === 'mensch') this.neuJahr('mensch', 'zuegig');
     else if (was === 'bund') this.neuJahr('bundesregierung', 'zuegig');
     else {
       const p = neuesJahr('mensch', 'zuegig', inhalteJahr, was);
@@ -281,17 +283,24 @@ class Lager {
   private get moeglich(): Thema[] {
     return tagesThemen(this.z!, this.inhalte).filter((t) => this.sieht(t) && !terminGrund(t, false)).sort((a, b) => this.rang(a) - this.rang(b));
   }
+  /** Der ganz normale Mensch hört zuerst die Leute von nebenan. Eine Frage am Tag kommt aus Berlin, sonst merkt man nicht, was 2011 los war */
+  private nebenan = (t: Thema) => t.gebiet !== 'bund';
   /** Drei Fragen für heute, möglichst zu verschiedenen Themen */
   private get dreiFragen(): Thema[] {
     const { rang } = this;
     let rest = this.moeglich, frei = this.z!.rest;
     const l: Thema[] = [];
     while (l.length < 3) {
-      const passt = rest.filter((t) => t.std * 60 <= frei), t = passt.find((x) => rang(x) === rang(passt[0]!) && !l.some((y) => y.farbe === x.farbe)) ?? passt[0];
+      let passt = rest.filter((t) => t.std * 60 <= frei);
+      if (this.jahr && !this.jahr.jahr.bund && !this.amt) {
+        const wunsch = passt.filter((t) => this.nebenan(t) === l.length < 2);
+        if (wunsch.length) passt = wunsch;
+      }
+      const t = passt.find((x) => rang(x) === rang(passt[0]!) && !l.some((y) => y.farbe === x.farbe)) ?? passt[0];
       if (!t) break;
       l.push(t);
       frei -= t.std * 60;
-      rest = passt.filter((x) => x !== t);
+      rest = rest.filter((x) => x !== t);
     }
     return l;
   }

@@ -18,7 +18,7 @@ export const kreis = (z: JZ): HinterKreis => z.jahr.bund ?? (z.amt && z.amt !== 
 const zahl = (tage: number) => (tage < 5 ? 0 : tage < 14 ? 1 : tage < 35 ? 2 : 3);
 function passt(z: JZ, g: Hintergespraech, von: string, bis: string) {
   const j = z.jahr, w = g.wenn ?? {}, k = j.weichen.koalition2011!;
-  if (j.gehoert.includes(g.id) || !g.fuer.includes(kreis(z)) || (g.von ?? '') > bis || (g.bis ?? '9999') < von) return false;
+  if ((g.seit ?? 0) > (z.stand ?? 0) || j.gehoert.includes(g.id) || !g.fuer.includes(kreis(z)) || (g.von ?? '') > bis || (g.bis ?? '9999') < von) return false;
   if (w.lage) {
     const lage = j.wahltag ? 'wahlkampf' : ['minderheit', 'geschaeftsfuehrend'].includes(k) ? 'minderheit' : j.weichen.krise2011 !== 'ruhe' ? 'krach' : j.wahl || k !== 'schwarz_gelb' ? 'neu' : 'ruhe';
     if (!w.lage.includes(lage)) return false;

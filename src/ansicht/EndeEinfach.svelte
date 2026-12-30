@@ -33,7 +33,7 @@
         <div class="z"><span>{LEVEL_NAME[k]}</span><i><u class={{ gut: d > 0, schlecht: d < 0 }} style:width="{z.level[k] / 10}%"></u><s style:left="{LEVEL_START[k] / 10}%"></s></i><b class={{ gut: d > 0, schlecht: d < 0 }}>{d ? zahl(d) : 'gleich'}</b></div>
       {/each}
       <p class="klein"><span class="strich"></span> So war es in echt</p>
-      {#if s && s.blatt.schulden2012 !== null}<p class="schulden">Neue Schulden 2012: <b>{mrd(s.blatt.schulden2012)}</b><br />In echt geplant: {mrd(s.echt.schulden2012)}</p>{/if}
+      {#if s && s.blatt.schulden2012 !== null && (lager.amt || lager.jahr?.jahr.bund)}<p class="schulden">Neue Schulden 2012: <b>{mrd(s.blatt.schulden2012)}</b><br />In echt geplant: {mrd(s.echt.schulden2012)}</p>{/if}
     </div>
     <div>
       <h2>Das bleibt von dir</h2>

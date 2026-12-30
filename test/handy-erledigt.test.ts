@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { inhalteJahr } from '../src/inhalte';
 import { busfrageOffen, buspost } from '../src/inhalte/buspost';
 import { pruefeJahrStand } from '../src/regeln/jahr';
+import fassung11 from './staende/jahr-fassung-11.json';
 import alteStaende from './staende/jahr-fassung-8.json';
 import { alleFragen } from '../src/inhalte/fragen';
-import { anfangJahr, neuesJahr, tueJahr } from '../src/regeln/jahr';
+import { anfangJahr, neuesJahr, spieleJahr, tueJahr } from '../src/regeln/jahr';
 import type { JZ } from '../src/regeln/jahr-kern';
 import { erledigtFrage, nachholbar, sichtbar, tagesThemen, gesperrtAlsNachricht } from '../src/regeln/spiel';
 
@@ -86,6 +87,17 @@ describe('Alltag das ganze Jahr', () => {
 describe('Alte Stände', () => {
   it('Angefangene Spiele aus Fassung 8 lassen sich weiterspielen, obwohl jetzt mehr offen ist', () => {
     for (const p of alteStaende) expect(() => pruefeJahrStand(JSON.stringify(p), inhalteJahr)).not.toThrow();
+  });
+});
+
+describe('Stände aus Fassung 11, mit dem Code von damals gespielt', () => {
+  it('führen auf den Punkt genau zum selben Ende: ohne Preise, ohne neue Fragen, mit denselben Gesprächen', () => {
+    expect(fassung11.length).toBe(12);
+    for (const { p, ende } of fassung11) {
+      const z = spieleJahr(p as never, inhalteJahr);
+      expect({ level: z.level, akku: z.akku, nah: z.nah, beliebt: z.beliebt, gehoert: z.jahr.gehoert, antworten: z.antworten }).toEqual(ende);
+    }
+    expect(fassung11.reduce((n, x) => n + x.ende.gehoert.length, 0)).toBeGreaterThan(100);
   });
 });
 

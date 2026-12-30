@@ -62,6 +62,8 @@ export interface Antwort {
   beschluss?: boolean;
   /** gesparte Minuten: Der Feierabend beginnt früher */
   spart?: number;
+  /** Was sie kostet, immer minus. Gilt nur in Spielen, die ab Fassung 0.13.0 der Fragen begannen */
+  preis?: Partial<Record<LevelId, number>>;
   /** entspricht dem echten Verlauf und verändert deshalb nichts */
   echt?: boolean;
   /** führt in eine zweite Runde */
@@ -100,6 +102,10 @@ export interface Thema extends Omit<Runde, 'presse'> {
   bis: string;
   /** zeitlose Alltagsfrage: im Spieljahr bis dahin offen */
   laenger?: string;
+  /** Alltagsfrage: Auch mit Amt hörst du sie, dann als ganz normaler Mensch */
+  alltag?: true;
+  /** nur in Spielen, die ab dieser Fassung der Fragen begannen, siehe standNr */
+  seit?: number;
   art: 'wartet' | 'heute' | 'sonst';
   figur: string;
   rolle: string;
@@ -287,6 +293,8 @@ export interface Zustand {
   /** Rückhalt der Koalition, 0 bis 100 */
   rueckhalt: number;
   tempo: Tempo;
+  /** Fassung der Fragen, mit der das Spiel begann, siehe standNr. Fehlt vor 0.13.0: Dort bleibt alles, wie es war */
+  stand?: number;
   tagNr: number;
   tag: string;
   phase: 'planen' | 'termin' | 'privat' | 'abend' | 'ende';

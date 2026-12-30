@@ -1,6 +1,12 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- **Der ganz normale Mensch spielt das ganze Jahr**, 18 Tage statt 6, mit Gesprächen in den Wochen dazwischen. Zwei Fragen am Tag kommen von nebenan, eine aus Berlin. 13 neue Gespräche: Glatteis, Hundekuchen, ein Hase, der beißt
+- **Jede Antwort hat jetzt einen Haken.** 580 ältere Antworten bekamen einen echten Nachteil. Wer blind klickt, landet meist bei „anders, aber nicht besser“ oder „schlechter“, wer nachdenkt, bei „deutlich besser“. In der einfachen Ansicht steht nach der Antwort, wo der Haken ist
+- **20 neue Alltagsfragen** aus Baden-Württemberg und Sachsen-Anhalt, von Januar bis Dezember, auch für Leute mit Amt
+- Umschalten auf „Alles“ öffnet kein Morgenblatt mehr, das den Weg zurück verdeckt
+- Angefangene Spiele laufen weiter wie bisher, zwölf Stände aus Fassung 11 sind als Test dabei
+- Fragen 0.13.0 übernommen
 - **Hinter den Kulissen:** Wochen vergehen nicht mehr stumm. Dazwischen melden sich Leute aus anderen Parteien, Presse und Nachbarschaft, rund 85 Gespräche mit je zwei bis drei Antworten. Jede bewegt etwas: deinen Draht zu einer Partei, den Rückhalt in der Koalition, die Level oder den Akku
 - **Neue Mehrheiten ohne Neuwahl:** Zerbricht die Koalition, fragt das Spiel „Wer regiert jetzt?“ und zeigt, wer mit wem könnte, mit Sitzen und Preis. Schwarz-Grün ist zum ersten Mal möglich, mit echten Sitzen fehlen dabei ein paar Stimmen zur Mehrheit. Auch nach verlorener Vertrauensfrage bleiben 21 Tage, die Neuwahl abzuwenden. Aus der Opposition kommt man so ins Kabinett
 - **Dein Netzwerk:** Unter „Koalition“ steht dein Draht zu jeder Partei, Treffen unter vier Augen bauen ihn aus

@@ -16,7 +16,7 @@
   // Der Name bestimmt, wie eine Figur aussieht. Diese drei lächeln
   const WER: ['mensch' | 'bund' | 'land', string, string, string, string][] = [
     ['mensch', 'Berlin', '#2b6ea6', 'Einen ganz normalen Menschen', 'Am leichtesten'],
-    ['bund', 'Der Handwerker', '#1f3a5f', 'Die Regierung in Berlin', 'Ein ganzes Jahr'],
+    ['bund', 'Der Handwerker', '#1f3a5f', 'Die Regierung in Berlin', 'Mit viel Macht'],
     ['land', 'Der Bäcker', '#2f7d4f', 'Die Regierung in einem Bundesland', 'Mit eigener Kasse'],
   ];
 </script>
