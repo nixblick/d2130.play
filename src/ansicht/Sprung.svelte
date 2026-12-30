@@ -28,7 +28,7 @@
     {#if !s.folge && !dein.length}<p>Nichts, was an dir hängt. Der Akku ist wieder geladen.</p>{/if}
   </section>
   <!-- Vor einem stillen Tag keine Umfrage: Beim Gedenken gibt es nichts zu gewinnen -->
-  {#if !still}<section><h3>Die Kasse</h3>
+  {#if !still && !lager.einfach}<section><h3>Die Kasse</h3>
     <p>Neue Schulden 2011: <b>{mrd(s.schulden2011)}</b></p>
     <p>Neue Schulden 2012: <b>{s.schulden2012 === null ? 'noch offen' : mrd(s.schulden2012)}</b></p>
   </section>

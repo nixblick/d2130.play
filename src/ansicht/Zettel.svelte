@@ -38,21 +38,25 @@
 </script>
 
 <div class={['zettel', { ruht: z.phase !== 'planen' }]}>
+  {#if lager.einfach}<h2>Such dir etwas aus</h2>
+  {:else}
   {#if lager.zeigt('gebiete')}<div class="gebiete" role="group" aria-label="Fragen aus welchem Gebiet?">
     {#each lager.gebiete as g (g.id)}<button class={{ an: g.id === lager.gebiet }} aria-pressed={g.id === lager.gebiet} onclick={() => lager.springe(g.id === 'bund' ? 'tisch' : g.id)}>{g.name}<b>{g.zahl}</b></button>{/each}
   </div>{/if}
   <h2>{lager.amtHier ? `Hier sprichst du im Amt: ${AMT_NAME[lager.amtHier]}` : 'Drei Termine am Tag schaffst du'}</h2>
   <div class="arten">{#each FARBEN as f (f)}<span style:--c="var(--{f})"><i><Zeichen art={f} /></i>{FARBE_NAME[f]}</span>{/each}</div>
+  {/if}
   {#each lager.themen as t, i (t.id)}
     <button
       data-frage={t.id} class={['z', { drin: lager.plan.includes(t.id), zu: !!terminGrund(t, lager.presse), frist: t.frist }]}
       style:--c="var(--{t.farbe})" style:--r="{[-0.5, 0.4, -0.2, 0.6, -0.4, 0.3][i % 6]}deg" disabled={z.phase !== 'planen'}
       onpointerdown={(e) => runter(e, t)} onpointermove={bewegt} onpointerup={hoch} onpointercancel={() => (zieht = null)}
       onclick={() => !geradeGezogen && lege(t.id)} title={t.worum && lager.text(t.worum)}
-    ><i class="zeichen"><Zeichen art={t.farbe} /></i><b>{lager.text(t.titel)}</b><em>{t.std} Std</em><small>{t.ort}, <span class={{ eilig: t.frist }}>{hinweis(t)}</span></small></button>
-  {:else}<p class="leer">{anderswo.length ? `Hier wartet heute nichts auf dich. Anderswo schon:` : 'Hier wartet heute nichts auf dich.'}</p>
+    ><i class="zeichen"><Zeichen art={t.farbe} /></i><b>{lager.text(t.titel)}</b><em>{t.std} Std</em><small>{#if lager.einfach}{t.ort}{:else}{t.ort}, <span class={{ eilig: t.frist }}>{hinweis(t)}</span>{/if}</small></button>
+  {:else}{#if !lager.einfach}<p class="leer">{anderswo.length ? `Hier wartet heute nichts auf dich. Anderswo schon:` : 'Hier wartet heute nichts auf dich.'}</p>{/if}
     {#each anderswo as g (g.id)}<button class="hin" onclick={() => lager.springe(g.id === 'bund' ? 'tisch' : g.id)}>{g.zahl === 1 ? 'Eine Frage' : `${g.zahl} Fragen`}: {g.name}</button>{/each}
   {/each}
+  {#if lager.einfach && lager.neueKarte}<button class="mehr" onclick={() => lager.tausche()}>Doch wie vorher</button>{/if}
 </div>
 {#if zieht?.weit}<div class="z geist" style:--c="var(--{zieht.t.farbe})" style:left="{zieht.x}px" style:top="{zieht.y}px"><i class="zeichen"><Zeichen art={zieht.t.farbe} /></i><b>{lager.text(zieht.t.titel)}</b><em>{zieht.t.std} Std</em></div>{/if}
 
@@ -73,6 +77,7 @@
   .zu { opacity: 0.6; }
   .leer { color: #fff; text-shadow: 0 1px 4px #000; margin-bottom: 0.4rem; }
   .hin { display: block; width: 100%; background: var(--papier); font-weight: 600; padding: 0.4rem 0.6rem; margin-bottom: 0.3rem; border-radius: 2px; box-shadow: 1px 3px 5px #0005; text-align: left; }
+  .mehr { color: #fff; font-weight: 600; text-decoration: underline; text-shadow: 0 1px 4px #000, 0 0 10px #000; padding: 0.3rem 0.2rem; }
   .gebiete { display: grid; gap: 0.2rem; margin-bottom: 0.5rem; }
   .gebiete button { display: flex; justify-content: space-between; background: var(--papier); padding: 0.22rem 0.6rem; font-weight: 600; font-size: 0.95rem; border-radius: 2px; box-shadow: 0 1px 3px #0005; }
   .gebiete button:hover { background: var(--holz); }

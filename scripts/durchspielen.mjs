@@ -32,7 +32,7 @@ try {
   seite.on('pageerror', (e) => fehler.push(`${schritt}: ${e.message}`));
   seite.on('console', (m) => m.type() === 'error' && fehler.push(`${schritt}: ${m.text()}`));
   seite.on('request', (r) => !r.url().startsWith(`http://127.0.0.1:${port}/`) && r.url() !== DIENST && !/^(data|blob):/.test(r.url()) && fehler.push(`fremde Adresse: ${r.url()}`));
-  await seite.addInitScript(([s, b]) => localStorage.setItem('game-d2130-einstellungen', localStorage.getItem('game-d2130-einstellungen') ?? JSON.stringify({ stufe: s, wenigerBewegung: s === 'sparsam', namen: { schwarz: 'Schwarzer Peter' }, bausteine: b })), [stufe, mit ? {} : AUS]);
+  await seite.addInitScript(([s, b]) => localStorage.setItem('game-d2130-einstellungen', localStorage.getItem('game-d2130-einstellungen') ?? JSON.stringify({ ansicht: 'alles', stufe: s, wenigerBewegung: s === 'sparsam', namen: { schwarz: 'Schwarzer Peter' }, bausteine: b })), [stufe, mit ? {} : AUS]);
   /** Baustein „landkarte“: Zwischen den Terminen rafft die Zeit. Auf „sparsam“ springt sie, da ist nichts abzuwarten */
   const ruhe = () => seite.waitForFunction(() => !document.querySelector('.raffer'), null, { timeout: 15000 });
   const uhrzeit = async () => (await seite.locator('header .uhr time').innerText()).split(':').reduce((h, m) => h * 60 + Number(m), 0);
@@ -603,7 +603,7 @@ try {
       await seite.locator('.zettel .z:not(.zu)').first().click();
       for (const s of stufe === 'sparsam' ? ['mittel', 'sparsam'] : ['mittel', stufe]) {
         await klick('Menü');
-        await seite.locator('select').first().selectOption(s);
+        await seite.getByLabel('Grafik').selectOption(s);
         await seite.locator('.laedt').waitFor();
         await seite.locator('.laedt').waitFor({ state: 'detached', timeout: 20000 });
         await klick('Zurück ins Spiel');
@@ -820,10 +820,10 @@ try {
     // „Hoch“ ist die Vorgabe. „Mittel“ aus einer alten Fassung war keine Wahl, eine eigene Wahl bleibt
     schritt = 'Vorgabe der Grafik';
     for (const [alt, soll] of [[{ stufe: 'mittel' }, 'hoch'], [{ stufe: 'mittel', gewaehlt: true }, 'mittel']]) {
-      await seite.evaluate((a) => localStorage.setItem('game-d2130-einstellungen', JSON.stringify(a)), alt);
+      await seite.evaluate((a) => localStorage.setItem('game-d2130-einstellungen', JSON.stringify({ ansicht: 'alles', ...a })), alt);
       await seite.reload();
       await seite.getByRole('button', { name: 'Einstellungen und Spielstände' }).click({ timeout: 40000 });
-      const da = await seite.locator('select').first().inputValue();
+      const da = await seite.getByLabel('Grafik').inputValue();
       if (da !== soll) fehler.push(`Gemerkt war ${JSON.stringify(alt)}, eingestellt ist ${da}`);
     }
   }

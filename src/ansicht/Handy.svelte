@@ -145,7 +145,7 @@
       <div class="unten">
         {#if lager.zeigt('handy')}<button class="thermo" onclick={() => (app = 'klima')}><span>Erderwärmung</span><b>+0,9 °C</b><i><u style:left="30%"></u></i></button>{/if}
         <div class="apps">
-          {#each APPS.filter(([id]) => (id === 'geld' ? !!lager.jahr && !still : id === 'nachrichten' || lager.zeigt('handy'))) as [id, name, farbe, pfad] (id)}
+          {#each APPS.filter(([id]) => (id === 'geld' ? !!lager.jahr && !still && !lager.einfach : id === 'nachrichten' || lager.zeigt('handy'))) as [id, name, farbe, pfad] (id)}
             {const k = $derived(neu(id))}
             <button onclick={() => (id === 'geld' ? lager.oeffneGeld('privat') : (app = id))} aria-label={k ? `${name}, ${k} neu` : name}>
               <i style:background={farbe}><svg viewBox="0 0 28 28" aria-hidden="true"><path d={pfad} /></svg>{#if k}<u>{k}</u>{/if}</i>{name}
@@ -157,7 +157,7 @@
       <div class="kopf"><button onclick={zurueck}>Zurück</button><h2>{APPS.find((x) => x[0] === app)![1]}</h2></div>
       <div class="inhalt" bind:this={inhalt} onscroll={sichte}>
         {#if app === 'nachrichten' || app === 'schlagzeilen' || app === 'kurzvideos'}
-          {#if app === 'nachrichten'}
+          {#if app === 'nachrichten' && !lager.einfach}
             <p class="hinweis">Antworten kostet keine Arbeitszeit. Gelesenes verschwindet beim Antippen.</p>
             <label class="ruhe"><input type="checkbox" bind:checked={lager.ruhe} /> Nicht stören</label>
           {/if}

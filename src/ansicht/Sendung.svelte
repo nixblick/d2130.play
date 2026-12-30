@@ -43,12 +43,12 @@
             {:else}<p>Nichts, woran Sie beteiligt waren.</p>{/each}
             {#if taten.length > 4}<p class="leise">Dazu {taten.length - 4} weitere {taten.length === 5 ? 'Sache' : 'Sachen'}.</p>{/if}
           </section>
-          <section>
+          {#if !lager.einfach}<section>
             <h3>Was liegen blieb</h3>
             {#each s.liegen.slice(0, 4) as l, i (i)}<p>{lager.text(l.t)}</p>
             {:else}<p>Nichts Dringendes. Der Rest lief weiter wie in echt.</p>{/each}
             {#if s.liegen.length > 4}<p class="leise">Und {s.liegen.length - 4}-mal ähnlich.</p>{/if}
-          </section>
+          </section>{/if}
           <section>
             <h3>Was das bewirkt</h3>
             {#each wirkung as { k, d } (k)}<div class="w"><span>{LEVEL_NAME[k]}</span><b class={{ gut: d > 0 }}>{d > 0 ? '▲' : '▼'} {komma(d)}</b></div>
@@ -56,7 +56,7 @@
             {#if s.nachher.ton !== s.vorher.ton}<div class="w"><span>Umgangston: {tonName(s.nachher.ton)}</span><b class={{ gut: s.nachher.ton < s.vorher.ton }}>{s.nachher.ton < s.vorher.ton ? 'ruhiger' : 'rauer'}</b></div>{/if}
             <div class="w"><span>Deine Beliebtheit</span><b class={{ gut: s.nachher.beliebt > s.vorher.beliebt, gleich: s.nachher.beliebt === s.vorher.beliebt }}>{s.nachher.beliebt === s.vorher.beliebt ? 'gleich' : `${s.nachher.beliebt > s.vorher.beliebt ? '▲' : '▼'} ${Math.abs(s.nachher.beliebt - s.vorher.beliebt)}`}</b></div>
           </section>
-          <section>
+          {#if !lager.einfach}<section>
             <h3>Stimmung im Land</h3>
             <div class="umfragen">
               {#each umfragen as u (u.n)}
@@ -68,7 +68,7 @@
                 </div>
               {/each}
             </div>
-          </section>
+          </section>{/if}
         </div>
         <button class="knopf" onclick={() => (lager.sendungAn = false)}>{japan ? 'Fernseher aus' : 'Und jetzt der Krimi'}</button>
       </div>

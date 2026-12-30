@@ -32,7 +32,7 @@
       {:else if s.art === 'raus'}
         <p class="klein">{datum(s.tag).wochentag}, {datum(s.tag).tag} 2011</p><h2>Dein Amt in {LAND_STADT[s.land]} ist weg</h2>
         <p class="gross">Der Rückhalt lag bei {LAND_RAUS} oder darunter. Die Koalition macht ohne dich weiter. Der Pförtner nimmt den Hausausweis und fragt, ob du den Kaktus mitnimmst.</p>
-        <p class="gross">In {LAND_NAME[s.land]} kannst du noch in die Opposition oder beraten, anderswo steht dir alles offen: oben unter „Rolle wechseln“.</p>
+        <p class="gross">{lager.einfach ? 'Ab jetzt redest du mit wie jeder andere auch.' : `In ${LAND_NAME[s.land]} kannst du noch in die Opposition oder beraten, anderswo steht dir alles offen: oben unter „Rolle wechseln“.`}</p>
         <button class="knopf" onclick={zu}>Kaktus mitnehmen</button>
       {:else}<Sprung {zu} />{/if}
     </div>

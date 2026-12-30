@@ -1,6 +1,6 @@
 <script lang="ts">
   import { falle } from './falle';
-  import { lager } from './lager.svelte';
+  import { lager, type Blatt } from './lager.svelte';
   import Kasse from './Kasse.svelte';
   import Posten from './Posten.svelte';
   import Koalition from './Koalition.svelte';
@@ -9,7 +9,7 @@
   /** Das Blatt, das im Spieljahr immer erreichbar ist: dein Geld, Land, Bund, Subventionen, Steuern. Die Koalition hat ihr eigenes */
   const REITER = [['geld', 'Dein Geld'], ['land', 'Land'], ['haushalt', 'Bund'], ['subventionen', 'Subventionen'], ['steuern', 'Steuern']] as const;
   const N = REITER.length;
-  const b = $derived(lager.blatt!);
+  const b = $derived(lager.blatt as Exclude<Blatt, 'einfach'>);
   const zu = () => (lager.blatt = null);
   function pfeil(e: KeyboardEvent) {
     const n = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, i = REITER.findIndex(([id]) => id === b);

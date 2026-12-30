@@ -67,6 +67,7 @@
       </section>
       <section>
         <h2>Einstellungen</h2>
+        <label>Ansicht <select value={e.ansicht === 'einfach' ? 'einfach' : 'alles'} onchange={(x) => lager.setzeAnsicht(x.currentTarget.value as 'einfach')}><option value="einfach">Einfach, nur das Nötige</option><option value="alles">Alles, mit jedem Knopf</option></select></label>
         <label>Grafik <select bind:value={e.stufe} onchange={() => { e.gewaehlt = true; merke(); }}><option value="hoch">Hoch, alles bewegt sich</option><option value="mittel">Mittel</option><option value="sparsam">Sparsam, für alte Rechner</option></select></label>
         <label>Schrift <select bind:value={e.schrift} onchange={merke}><option value={1}>Normal</option><option value={1.08}>Größer</option><option value={1.16}>Groß</option></select></label>
         <label><input type="checkbox" bind:checked={e.ton} onchange={merke} /> Geräusche</label>
@@ -82,7 +83,7 @@
     </div>
     <div class="reihe ende">
       <button class="knopf" onclick={zu}>{lager.z ? 'Zurück ins Spiel' : 'Fertig'}</button>
-      {#if lager.z}<button class="knopf hell" onclick={() => { zu(); lager.z = null; lager.protokoll = null; void lager.ladeStaende(); }}>Zum Startbildschirm</button>{/if}
+      {#if lager.z}<button class="knopf hell" onclick={() => { zu(); lager.verlasse(); }}>Zum Startbildschirm</button>{/if}
     </div>
     <p class="klein karte-q">Kartendaten: © OpenStreetMap-Mitwirkende (ODbL), Natural Earth, EOxCloudless 2016 by EOX IT Services GmbH mit veränderten Copernicus-Sentinel-Daten 2016 (CC BY 4.0), Höhen aus Terrain Tiles (EU-DEM: hergestellt mit Copernicus-Daten, gefördert von der Europäischen Union; SRTM und GMTED2010: U.S. Geological Survey; ETOPO1: NOAA), Global Power Plant Database (WRI, CC BY 4.0). Flugstrecken 2010: © Statistisches Bundesamt (Destatis), vereinfacht dargestellt. Pendler 2013: © Statistik der Bundesagentur für Arbeit, eigene Auswahl. Schrift: Barlow (SIL OFL 1.1)</p>
   </div>

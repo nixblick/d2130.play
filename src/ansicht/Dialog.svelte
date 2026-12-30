@@ -31,6 +31,10 @@
   const folge = $derived(z.phase === 'termin' && !z.runde ? z.folgen.at(-1)! : null);
   const gewirkt = $derived(folge && lager.jahr && !istStill(z.tag) ? ausLetzte(lager.jahr) : null);
   let blatt = $state<HTMLDivElement>();
+  /** Einfach: höchstens drei Antworten, keine gesperrten. Der Rest liegt hinter einem Knopf */
+  let alleAntworten = $state(false), echtAuf = $state(false);
+  const offen = $derived(antworten.filter((x) => !x.zu));
+  const gezeigt = $derived(!lager.einfach ? antworten : alleAntworten ? offen : offen.slice(0, 3));
 
   function antworte(id: string) {
     papier();
@@ -55,6 +59,7 @@
   }
   $effect(() => {
     void z.runde;
+    alleAntworten = echtAuf = false;
     blatt?.focus();
     // Jede Runde beginnt oben, auch wenn man eben noch ganz unten geantwortet hat
     blatt?.scrollTo(0, 0);
@@ -69,7 +74,7 @@
       return;
     }
     const n = Number(e.key) - 1;
-    if (antworten[n] && !antworten[n].zu) antworte(antworten[n].a.id);
+    if (gezeigt[n] && !gezeigt[n].zu) antworte(gezeigt[n].a.id);
   }
 </script>
 
@@ -80,33 +85,36 @@
     <div class="links">
       <div class="fig"><Figur name={t.figur} farbe={FARBE_HEX[t.farbe]} /></div>
       <b>{lager.text(t.figur)}</b><small>{lager.text(t.rolle)}</small>
-      <p>{lager.text(z.runde?.lage ?? t.lage)}</p>
-      <span class="art" style:background="var(--{t.farbe})">{FARBE_NAME[t.farbe]}, {t.std} Std</span>
+      {#if !lager.einfach}<p>{lager.text(z.runde?.lage ?? t.lage)}</p>
+      <span class="art" style:background="var(--{t.farbe})">{FARBE_NAME[t.farbe]}, {t.std} Std</span>{/if}
     </div>
     <div class="rechts" {@attach messe}>
       {#if z.runde}
-        {#if t.worum && !z.runde.zweite}<p class="worum"><b>Worum es geht</b> {lager.text(t.worum)}</p>{/if}
-        <p class="satz">{lager.text(z.runde.satz)}</p>
+        {#if t.worum && !z.runde.zweite}<p class={['worum', { gross: lager.einfach }]}><b>Worum es geht</b> {lager.text(t.worum)}</p>{/if}
+        <p class={['satz', { leise: lager.einfach && t.worum && !z.runde.zweite }]}>{lager.text(z.runde.satz)}</p>
         {#if z.presseHeute && z.runde.presse}<p class="ruf"><b>Die Reporterin:</b> {lager.text(z.runde.presse)}</p>{/if}
         {#if z.akku < AKKU_MATT}<p class="leer">Dein Akku ist fast leer. Alles, was du sagst, wirkt nur halb.</p>{/if}
-        {#each antworten as { a, zu, w, e, rot } (a.id)}
+        {#each gezeigt as { a, zu, w, e, rot } (a.id)}
           <button class="antwort" data-id={a.id} disabled={!!zu} onclick={() => antworte(a.id)}>
-            <b>{lager.text(a.t)}</b>{#if a.spart}<em>{a.spart / 60} Std eher Feierabend</em>{/if}
+            <b>{lager.text(a.t)}</b>
+            {#if !lager.einfach}{#if a.spart}<em>{a.spart / 60} Std eher Feierabend</em>{/if}
             <small>{lager.text(zu ?? a.f)}</small>
-            {#if !zu}<Wirkung {...w} />{/if}
+            {#if !zu}<Wirkung {...w} />{/if}{/if}
             {#each rot as p (p)}<strong>Rote Linie: {lager.text(lager.reg.partner.find((x) => x.id === p)!.name)}. {lager.jahr!.jahr.regiert.includes(p) ? 'Das gibt sofort Krach.' : 'Hilft dir danach zwei Monate nicht.'}</strong>{/each}
-            {#if e}<div class="jahr"><Effekt {e} zeile level={false} />{#if schonDran(a)}<p>Gerechnet ist nur, was zu deinen früheren Beschlüssen dazukommt.</p>{/if}</div>{/if}
+            {#if e && !lager.einfach}<div class="jahr"><Effekt {e} zeile level={false} />{#if schonDran(a)}<p>Gerechnet ist nur, was zu deinen früheren Beschlüssen dazukommt.</p>{/if}</div>{/if}
           </button>
         {/each}
-        {#if lager.baustein('danach') && z.tagNr === 0}<p class="klein">{lager.jahr ? 'An den Antworten stehen Geld, Parteien und Gruppen und was sie dich selbst kosten. Was sie sonst im Land bewirken, siehst du danach.' : 'An den Antworten steht nur, was sie dich selbst kosten oder dir bringen. Was sie im Land bewirken, siehst du danach.'}</p>{/if}
+        {#if lager.einfach && offen.length > gezeigt.length}<button class="andere" onclick={() => (alleAntworten = true)}>{offen.length - gezeigt.length === 1 ? 'Noch eine andere Antwort' : `Noch ${offen.length - gezeigt.length} andere Antworten`}</button>{/if}
+        {#if lager.baustein('danach') && z.tagNr === 0 && !lager.einfach}<p class="klein">{lager.jahr ? 'An den Antworten stehen Geld, Parteien und Gruppen und was sie dich selbst kosten. Was sie sonst im Land bewirken, siehst du danach.' : 'An den Antworten steht nur, was sie dich selbst kosten oder dir bringen. Was sie im Land bewirken, siehst du danach.'}</p>{/if}
         <!-- Nur fürs Auge und die Maus: Mit Tab und Vorlesen erreicht man die Antworten ohnehin -->
         {#if unten}<button class="mehr" tabindex="-1" aria-hidden="true" onclick={() => blatt?.scrollTo(0, blatt.scrollHeight)}>{unten === 1 ? 'Noch eine Antwort' : `Noch ${unten} Antworten`} weiter unten ▼</button>{/if}
       {:else if folge}
         <p class="satz">{lager.text(folge.rueckblick)}.</p>
-        {#if gewirkt}<div class="kasse"><Effekt e={gewirkt} level={false} zeile /></div>{/if}
+        {#if gewirkt && !lager.einfach}<div class="kasse"><Effekt e={gewirkt} level={false} zeile /></div>{/if}
         {#if folge.echt && !gewirkt}<p class="echt">Kurs wie in echt. Es ändert sich nichts.</p>
         {:else}<div class="folgen"><Wirkung gut={folge.gut} schlecht={folge.schlecht} mehr={folge.mehr} /></div>{/if}
-        {#if t.hintergrund}
+        {#if t.hintergrund && lager.einfach && !echtAuf}<button class="andere" onclick={() => (echtAuf = true)}>Und wie war es wirklich?</button>
+        {:else if t.hintergrund}
           <div class="wahr"><b>Was wirklich geschah</b> {lager.text(t.hintergrund.geschehen)}
             {#each t.hintergrund.quellen ?? [] as id (id)}{const q = $derived(inhalte.quellen.find((x) => x.id === id)!)}<a href={q.link} target="_blank" rel="noopener noreferrer" title="{q.titel}, {q.datum}, abgerufen {q.abruf}">{q.herausgeber}</a>{/each}
           </div>
@@ -145,7 +153,7 @@
   .seite .satz { font-size: 1.32rem; }
   /* Unten schmal, damit man den Tisch sieht */
   .schaut { top: auto; bottom: 1rem; left: 1rem; min-height: 0; max-height: 46vh; grid-template-columns: 9rem 1fr; box-shadow: 0 6px 24px #0009; }
-  .schaut .links { padding: 1rem 0.8rem; }
+  .schaut .links { padding: 1rem 0.4rem; }
   .schaut .links p, .schaut .art { display: none; }
   .schaut .links b { font-size: 1.05rem; }
   .schaut .fig { height: 8rem; }
@@ -162,6 +170,9 @@
   .satz { font-size: 1.5rem; font-weight: 600; line-height: 1.26; margin-bottom: 1rem; }
   .worum { background: #e6eef6; border-radius: 3px; padding: 0.55rem 0.8rem; font-size: 1.08rem; line-height: 1.35; margin-bottom: 0.8rem; }
   .worum b { display: block; font-size: 0.92rem; }
+  .worum.gross { font-size: 1.4rem; font-weight: 600; line-height: 1.3; }
+  .satz.leise { font-size: 1.1rem; font-weight: 500; color: var(--leise); }
+  .andere { text-decoration: underline; font-weight: 600; padding: 0.3rem 0; margin-bottom: 0.8rem; display: block; }
   .ruf { border-left: 5px solid var(--rot); padding: 0.15rem 0 0.15rem 0.75rem; font-size: 1.06rem; margin-bottom: 1.1rem; }
   .text { font-size: 1.2rem; line-height: 1.4; margin-bottom: 1.6rem; }
   .antwort { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.8rem; width: 100%; border: 2px solid var(--tinte); border-radius: 4px; background: #fff; padding: 0.6rem 0.9rem; margin-bottom: 0.55rem; }

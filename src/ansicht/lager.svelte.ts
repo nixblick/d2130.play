@@ -1,7 +1,7 @@
 import { AB_TAG, BAUSTEINE, NEU, NEU_JAHR, type Baustein } from '../bausteine';
 import { inhalte, inhalteJahr } from '../inhalte';
 import { aergerFarbe, BUND_REGIERUNG, LAENDER, regierungEcht, WERTE, wertFarbe, type FilterId } from '../inhalte/laender';
-import { amtGebiet, anfang, angebot, LEVEL_START, MORATORIUM, neuesProtokoll, planMinuten, spiele, TAGE, tagesThemen, terminGrund, TON_START, tue, WAHL_BW, WAHL_ST } from '../regeln/spiel';
+import { istStill, amtGebiet, anfang, angebot, LEVEL_START, MORATORIUM, neuesProtokoll, planMinuten, spiele, TAGE, tagesThemen, terminGrund, TON_START, tue, WAHL_BW, WAHL_ST } from '../regeln/spiel';
 import { register } from '../inhalte/fragen';
 import { anfangJahr, naechsterSpieltag, neuesJahr, spieleJahr, tueJahr } from '../regeln/jahr';
 import { standVon, type JZ } from '../regeln/jahr-kern';
@@ -30,12 +30,14 @@ export interface Einstellungen {
   bausteine: Partial<Record<Baustein, boolean>>;
   /** Hat schon gespielt, braucht keinen Einstieg Schritt für Schritt */
   kennt: boolean;
+  /** „einfach“ räumt weg, was man für den Anfang nicht braucht. null: noch nie gewählt, dann führt die Startseite dorthin */
+  ansicht: 'einfach' | 'alles' | null;
 }
 const VORGABE: Einstellungen = {
-  stufe: 'hoch', gewaehlt: false, ton: false, wenigerMeldungen: false, wenigerBewegung: matchMedia('(prefers-reduced-motion: reduce)').matches, schrift: 1, namen: {}, partei: null, presse: false, bausteine: {}, kennt: false,
+  stufe: 'hoch', gewaehlt: false, ton: false, wenigerMeldungen: false, wenigerBewegung: matchMedia('(prefers-reduced-motion: reduce)').matches, schrift: 1, namen: {}, partei: null, presse: false, bausteine: {}, kennt: false, ansicht: null,
 };
 /** Blätter im Spieljahr. „land“ ist der Landeshaushalt, „haushalt“ der des Bundes */
-export type Blatt = 'geld' | 'land' | 'haushalt' | 'subventionen' | 'steuern' | 'koalition';
+export type Blatt = 'einfach' | 'geld' | 'land' | 'haushalt' | 'subventionen' | 'steuern' | 'koalition';
 /** Ein Posten auf der Vorlage, die du gerade schreibst */
 export type Entwurf = Pick<Extract<JahrAktion, { a: 'blatt' }>, 'subvention' | 'steuer' | 'weg'>;
 const SCHLUESSEL = 'game-d2130-einstellungen';
@@ -177,13 +179,14 @@ class Lager {
   }
   /** Beim ersten Spiel kommt nach und nach mehr dazu. Im zügigen Tempo alles am zweiten Tag, der dritte ist ein stiller */
   zeigt(was: keyof typeof AB_TAG): boolean {
+    if (this.einfach) return false;
     // Vor dem Testmonat liegen im Jahr nur Fragen aus Berlin bereit, danach auch wieder
     if (was === 'gebiete' && this.jahr && !this.nochLaender && !this.amt) return false;
     return !this.lernt || this.z!.tagNr >= (this.z!.tempo === 'zuegig' ? 1 : AB_TAG[was]);
   }
   private nochLaender = $derived.by(() => !!this.z && tagesThemen(this.z, this.inhalte).some((t) => t.gebiet !== 'bund'));
   private get lernt() {
-    return !!this.z && !this.jahr?.jahr.direkt && this.baustein('einstieg') && !this.einstellungen.kennt;
+    return !!this.z && !this.einfach && !this.jahr?.jahr.direkt && this.baustein('einstieg') && !this.einstellungen.kennt;
   }
   /** Was heute neu dazukommt, für das Morgenblatt */
   get neuHeute(): string[] {
@@ -207,6 +210,73 @@ class Lager {
   /** Die Zeit läuft gerade im Raffer, die Oberfläche wartet so lange */
   get unterwegs() {
     return this.neueKarte && this.zeit.unterwegs;
+  }
+
+  // ---------- Einfach spielen: dieselben Regeln, aber nur das Nötige auf dem Bild (docs/einfach-spielen.md) ----------
+  get einfach() {
+    return this.einstellungen.ansicht === 'einfach';
+  }
+  /** Schritt im Rundgang, null: läuft nicht */
+  rundgang = $state<number | null>(null);
+  /** Einfach steht der Tag schon unten in der Leiste. Links liegen Fragen erst, wenn man eine tauschen will */
+  alleFragen = $state(false);
+  tausche(id?: string) {
+    if (id) this.plan = this.plan.filter((x) => x !== id);
+    else this.plan = this.dreiFragen.map((t) => t.id);
+    this.alleFragen = !!id;
+  }
+  setzeAnsicht(a: 'einfach' | 'alles') {
+    this.einstellungen.ansicht = a;
+    this.merkeEinstellungen();
+    if (!this.z) return;
+    this.rundgang = null;
+    if (a === 'alles') return;
+    // Was dadurch verschwindet, darf nicht eingeschaltet zurückbleiben
+    if (this.filter) this.setzeFilter(null);
+    if (this.zeigeEcht) this.schalteEcht(false);
+    if (this.blick !== 'tisch' && this.z.phase === 'planen') this.springe('tisch');
+    this.presse = false;
+    if (!this.plan.length) this.leerePlan();
+  }
+  /** Zurück zum Startbildschirm. Gespeichert ist nach jeder Handlung */
+  verlasse() {
+    this.z = null;
+    this.protokoll = null;
+    this.rundgang = null;
+    void this.ladeStaende();
+  }
+  /** Ein Spiel für den Anfang: kurze Fassung, mit Rundgang. Wer ein Land regiert, sitzt gleich im Amt */
+  neuEinfach(was: 'mensch' | 'bund' | LandId) {
+    this.setzeAnsicht('einfach');
+    if (was === 'mensch') this.neu('mensch', 'zuegig');
+    else if (was === 'bund') this.neuJahr('bundesregierung', 'zuegig');
+    else {
+      const p = neuesJahr('mensch', 'zuegig', inhalteJahr, was);
+      this.setze({ ...p, aktionen: [{ a: 'amt', amt: 'regierung', ressort: 'soziales', ...(was === 'bw' && { gebiet: 'bw' as const }) }] }, {}, true);
+      this.blattLand = was;
+      this.blick = 'tisch';
+    }
+    this.morgen = this.sendungAn = false;
+    this.rundgang = 0;
+  }
+  /** Erst das eigene Land, dann was bald abläuft, zuletzt, was immer wiederkommt */
+  private rang = (t: Thema) => (this.amt && t.gebiet !== this.amt.land ? 4 : 0) + (t.bis < this.naechster ? 0 : 1) + (t.wieder === undefined ? 0 : 2);
+  private get moeglich(): Thema[] {
+    return tagesThemen(this.z!, this.inhalte).filter((t) => this.sieht(t) && !terminGrund(t, false)).sort((a, b) => this.rang(a) - this.rang(b));
+  }
+  /** Drei Fragen für heute, möglichst zu verschiedenen Themen */
+  private get dreiFragen(): Thema[] {
+    const { rang } = this;
+    let rest = this.moeglich, frei = this.z!.rest;
+    const l: Thema[] = [];
+    while (l.length < 3) {
+      const passt = rest.filter((t) => t.std * 60 <= frei), t = passt.find((x) => rang(x) === rang(passt[0]!) && !l.some((y) => y.farbe === x.farbe)) ?? passt[0];
+      if (!t) break;
+      l.push(t);
+      frei -= t.std * 60;
+      rest = passt.filter((x) => x !== t);
+    }
+    return l;
   }
 
   /** Zählt mit, wie oft ein Stand geladen oder ein Spiel begonnen wurde */
@@ -290,8 +360,10 @@ class Lager {
   private leerePlan() {
     this.plan = [];
     this.privat = null;
-    this.presse = this.einstellungen.presse;
-    this.presseAbend = this.handyAus = false;
+    this.presse = !this.einfach && this.einstellungen.presse;
+    this.presseAbend = this.handyAus = this.alleFragen = false;
+    // Einfach heißt: Der Tag ist schon geplant, man kann nur etwas weglassen
+    if (this.einfach && this.z?.phase === 'planen') this.plan = this.dreiFragen.map((t) => t.id);
   }
 
   /** Gibt false zurück, wenn die Regeln es nicht erlauben. Im Testmonat kommt das nicht vor */
@@ -309,7 +381,7 @@ class Lager {
     this.protokoll = { ...this.protokoll, aktionen: [...this.protokoll.aktionen, a] } as Protokoll | JahrProtokoll;
     // Was die neue Rolle nichts angeht oder am Handy erledigt ist, fällt aus dem Plan
     if (['rolle', 'amt', 'platz', 'handy'].includes(a.a)) this.plan = this.plan.filter((id) => tagesThemen(this.z!, this.inhalte).some((t) => t.id === id));
-    if (this.z.tagNr > 2 && !this.einstellungen.kennt) {
+    if (this.z.tagNr > 2 && !this.einstellungen.kennt && !this.einfach) {
       this.einstellungen.kennt = true;
       this.merkeEinstellungen();
     }
@@ -465,6 +537,7 @@ class Lager {
   /** Bis Fassung 8 lag links wieder, was abends am Handy schon beantwortet war. In alten Ständen steht das noch so */
   private schonGeschrieben = (t: Thema) => t.wieder === undefined && this.z!.geschrieben[t.id] !== undefined;
   get themen() {
+    if (this.einfach && this.z?.phase === 'planen') return this.alleFragen ? [...new Set([...this.dreiFragen, ...this.moeglich])].slice(0, 7) : this.dreiFragen;
     return this.z ? tagesThemen(this.z, this.inhalte, this.gebiet).filter(this.sieht) : [];
   }
   /** Liegt diese Frage gerade links, egal in welchem Gebiet? */
@@ -492,6 +565,7 @@ class Lager {
   }
   /** Gibt es heute Morgen überhaupt etwas zu lesen? */
   get morgenblatt() {
+    if (this.einfach) return !!this.z && (this.z.ereignisse.length > 0 || istStill(this.z.tag));
     return !!this.z && (!!this.jahr || this.z.ereignisse.length > 0 || this.z.liegen.length > 0 || this.neuHeute.length > 0);
   }
   /** Offene Wünsche und Drohungen, die heute Morgen auf eine Antwort warten */
@@ -501,7 +575,7 @@ class Lager {
   }
   /** Klingelt das Telefon jetzt? Erst nach Sendung und Morgenblatt, und nur einmal */
   get klingelt() {
-    return !!this.angebot && (!!this.jahr || this.z!.amt === null) && this.z!.phase === 'planen' && !this.sendungAn && !this.szene && !(this.morgen && this.morgenblatt) && !(this.runde && !this.vertagt);
+    return !this.einfach && !!this.angebot && (!!this.jahr || this.z!.amt === null) && this.z!.phase === 'planen' && !this.sendungAn && !this.szene && !(this.morgen && this.morgenblatt) && !(this.runde && !this.vertagt);
   }
   /** Das Amt, in dem du in dem Gebiet sprichst, das du gerade ansiehst */
   get amtHier(): Amt | null {
@@ -521,6 +595,7 @@ class Lager {
   }
   /** Schlägt das Geldblatt dort auf, wo du etwas zu sagen hast */
   oeffneGeld(topf?: TopfId) {
+    if (this.einfach) return void (this.blatt = 'einfach');
     if (topf) this.topf = topf;
     if (this.amt) this.blattLand = this.amt.land;
     this.blatt = topf || !this.amt ? 'geld' : 'land';

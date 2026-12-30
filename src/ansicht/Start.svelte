@@ -9,6 +9,7 @@
   import type { Partei, Protokoll, Rolle, Tempo } from '../regeln/typen';
   import Einstellungen from './Einstellungen.svelte';
   import Figur from './Figur.svelte';
+  import Einstieg from './Einstieg.svelte';
   import { REPO } from './rueckmeldung';
   /** Baustein „jahr2011“: Vor der Rolle wählt man, welches Spiel */
   let jahr = $state(false);
@@ -47,18 +48,31 @@
       return { s, alt: (e as Error).message, vorbei: false };
     }
   }
+  /** Ohne Umwege: Wer zuletzt alles sehen wollte, landet gleich bei allen Spielen */
+  let seite = $state<'titel' | 'einstieg' | 'alles'>(lager.einstellungen.ansicht === 'alles' || !lager.baustein('jahr2011') ? 'alles' : 'titel');
   const auto = $derived(letzter(VON_SELBST.testmonat)), autoJahr = $derived(lager.baustein('jahr2011') ? letzter(VON_SELBST.jahr) : null);
   const rollen = $derived<JahrRolle[]>(jahr ? JAHR_ROLLEN : ['mensch', 'gewerkschaft', 'umwelt']);
-  const neu = (j: boolean) => { jahr = j; land = null; rolle = j ? 'bundesregierung' : 'mensch'; schritt = 1; };
-  const regiere = (l: LandId) => { jahr = true; land = l; rolle = 'mensch'; schritt = 2; };
+  const neu = (j: boolean) => { lager.setzeAnsicht('alles'); jahr = j; land = null; rolle = j ? 'bundesregierung' : 'mensch'; schritt = 1; };
+  const regiere = (l: LandId) => { lager.setzeAnsicht('alles'); jahr = true; land = l; rolle = 'mensch'; schritt = 2; };
   const FARBE: Record<JahrRolle, string> = { bundesregierung: '#1f3a5f', bundesopposition: '#8a4b1f', mensch: '#2b6ea6', gewerkschaft: '#c23a22', umwelt: '#2f7d4f' };
 </script>
 
 <div class="start">
   <div class="blatt">
+    {#if seite === 'einstieg'}<Einstieg zurueck={() => (seite = 'titel')} />
+    {:else if seite === 'titel'}
+      <h1>Du spielst Deutschland</h1>
+      <p class="unter">Entscheide, was du anders gemacht hättest.</p>
+      <div class="titel">
+        {#each [autoJahr, auto] as s, n (n)}{#if s && !s.alt && !s.vorbei}<button class="knopf hell" onclick={() => lager.setze(s.s.protokoll, s.s)}>Weiterspielen, {datum(s.s.tag).tag}</button>{/if}{/each}
+        <button class="knopf los" onclick={() => (seite = 'einstieg')}>Neu hier? Einfach anfangen</button>
+        <button class="zurueck" onclick={() => (seite = 'alles')}>Ich kenne mich aus, zeig mir alles</button>
+      </div>
+    {:else}
     <h1>Du spielst Deutschland</h1>
     <p class="unter">{schritt ? (land ? `${LAND_NAME[land]} regieren, vom ${datum(AB[land]).tag} bis Silvester 2011` : jahr ? 'Das ganze Jahr 2011' : 'Der Testmonat, 28. Februar bis 27. März 2011') : lager.baustein('jahr2011') ? 'Deutschland 2011: Regieren, streiten, rechnen. Und am Ende neben der Wirklichkeit stehen.' : '28. Februar bis 27. März 2011. Vier Wochen, zwei Wahlen und am Anfang kein Amt.'}</p>
     {#if schritt}{:else if lager.baustein('jahr2011')}
+      <button class="knopf hell" onclick={() => (seite = 'einstieg')}>Neu hier? Einfach anfangen</button>
       <section class="spiel gross">
         <h2>Das ganze Jahr 2011</h2>
         <p>Regiere mit oder mach Opposition. Haushalt, Steuern und 36 Subventionen liegen vor dir. Subventionen sind Geld oder Steuerrabatte vom Staat für bestimmte Leute oder Firmen. Übertreibst du es, zerbricht die Koalition.</p>
@@ -121,8 +135,11 @@
       <div class="unten"><button class="knopf los" onclick={() => (jahr ? lager.neuJahr(rolle, tempo, land ?? undefined) : lager.neu(rolle as Rolle, tempo))}>Los geht’s</button></div>
     {/if}
     {#if schritt}<button class="zurueck" onclick={() => (schritt = land && schritt === 2 ? 0 : schritt - 1)}>Zurück</button>{/if}
+    {/if}
+    {#if seite !== 'einstieg'}
     <p class="alter"><b>12</b><span>Ab 12 Jahren: politische Themen, echtes Reaktorunglück<br />Einstufung durch den Anbieter. Keine Käufe, keine Werbung, kein Chat</span></p>
     <p class="klein fuss">Testfassung. Figuren, Gespräche und Wirkungen sind erfunden. {lager.baustein('jahr2011') ? 'Haushalt, Gesetze und Wahlen von 2011 sind echt und haben Quellen.' : 'Beide Wahlen und Fukushima gab es wirklich.'}{#if REPO}{' '}<a href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">Quelltext und Rückmeldungen</a>{/if} Fassung {__STAND__}</p>
+    {/if}
   </div>
 </div>
 {#if einst}<Einstellungen zu={() => (einst = false)} />{/if}
@@ -165,4 +182,6 @@
   .los { font-size: 1.2rem; padding: 0.8rem 2rem; background: var(--rot); }
   .los:hover { background: #a52f1a !important; }
   .fuss { margin-top: 1rem; }
+  .titel { display: grid; gap: 0.8rem; justify-items: start; margin-top: 1.6rem; }
+  .titel .knopf { font-size: 1.35rem; padding: 0.95rem 2rem; }
 </style>

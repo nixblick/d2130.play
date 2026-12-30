@@ -19,6 +19,7 @@
     aus: 'Die alten Reaktoren gehen vom Netz, und zwar für immer. Dein Einfluss hat gereicht. In Wirklichkeit war es zuerst nur eine Pause von drei Monaten.',
     pruefen: 'Es wird geprüft, abgeschaltet wird nichts. Vor den Kraftwerken stehen Tausende. In Wirklichkeit gingen acht Reaktoren für drei Monate vom Netz.',
   };
+  const kurz = $derived(lager.einfach);
   const text = (id: string, t: string) => {
     if (id === 'moratorium') return ATOM[z.atomAntwort ?? 'moratorium'];
     if (id === 'wahlst' && z.wahlSt) {
@@ -34,7 +35,7 @@
   <div class={['schleier', { still }]}>
     <div class="blatt" role="dialog" aria-label="Der Morgen" {@attach falle}>
       <p class="klein">{datum(z.tag).wochentag}, {datum(z.tag).tag}</p>
-      {#each ereignisse as e (e.id)}
+      {#each kurz ? ereignisse.slice(0, 1) : ereignisse as e (e.id)}
         {const q = $derived(inhalte.quellen.find((x) => x.id === e.quelle))}
         <h2>{e.titel}</h2>
         <p class="t">{text(e.id, e.text)}{#if q}<a href={q.link} target="_blank" rel="noopener noreferrer" title="{q.herausgeber}: {q.titel}, {q.datum}, abgerufen {q.abruf}">Quelle</a>{/if}</p>
@@ -47,9 +48,9 @@
         {#if teile?.[1]}<p class="t">{teile[1]}.</p>{/if}
         {#if t?.quellen.length && !t.was.startsWith('Testmonat')}<p class="klein">Quelle: <Quellen ids={t.quellen} /></p>{/if}
       {/if}
-      {#if station && !jahrStill}<p class="neu"><b>Haushalt heute: {satz(station.id === 'schluss' ? 'Schlussabstimmung' : station.name)}</b> {station.was_du_tust}.</p>{/if}
-      {#each meldungen as m, i (i)}<p class="m">{#if m.art === 'demo'}<b>{lager.reg.gruppen.find((g) => g.id === m.gruppe)?.name}:</b>{' '}{/if}{lager.text(m.text)}.</p>{/each}
-      {#if z.liegen.length}
+      {#if station && !jahrStill && !kurz}<p class="neu"><b>Haushalt heute: {satz(station.id === 'schluss' ? 'Schlussabstimmung' : station.name)}</b> {station.was_du_tust}.</p>{/if}
+      {#each kurz ? meldungen.slice(0, 1) : meldungen as m, i (i)}<p class="m">{#if m.art === 'demo'}<b>{lager.reg.gruppen.find((g) => g.id === m.gruppe)?.name}:</b>{' '}{/if}{lager.text(m.text)}.</p>{/each}
+      {#if z.liegen.length && !kurz}
         <h3>Liegen geblieben</h3>
         <ul>{#each z.liegen.slice(0, 6) as l (l.thema)}<li>{lager.text(l.t)}</li>{/each}</ul>
         {#if z.liegen.length > 6}<p class="klein">und {z.liegen.length - 6} weitere Dinge</p>{/if}

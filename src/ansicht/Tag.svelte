@@ -57,7 +57,7 @@
   }
 </script>
 
-<section class={['plan', { laeuft: !plant, abends: z.phase === 'abend' }]} aria-label="Tagesplan" bind:offsetHeight={hoch}>
+<section class={['plan', { einfach: lager.einfach, laeuft: !plant, abends: z.phase === 'abend' }]} aria-label="Tagesplan" bind:offsetHeight={hoch}>
   {#if lager.leute && z.phase !== 'termin'}<Leute {angebote} gewaehlt={priv} {waehle} />{/if}
   <div class="himmel" style:background={himmel}>
     <span class="weg" style:width="{wo}%"></span>
@@ -68,18 +68,21 @@
     {#each plaetze as { t, von, bis }, i (i)}
       <div data-platz={i}>
         {#if t}
-          <button class={['platz voll', { jetzt: i === z.stelle && z.phase === 'termin', vorbei: !plant && (i < z.stelle || z.phase !== 'termin') }]} style:--c="var(--{t.farbe})" disabled={!plant} onclick={() => { lager.planeUm(t.id); papier(); }} title={plant ? 'Zurück auf den Stapel' : ''}>
+          <button class={['platz voll', { jetzt: i === z.stelle && z.phase === 'termin', vorbei: !plant && (i < z.stelle || z.phase !== 'termin') }]} style:--c="var(--{t.farbe})" disabled={!plant} onclick={() => { if (lager.einfach) lager.tausche(t.id); else lager.planeUm(t.id); papier(); }} title={plant ? (lager.einfach ? 'Tauschen' : 'Zurück auf den Stapel') : ''}>
             <b>{lager.text(t.titel)}</b><small>{uhr(von)} bis {uhr(bis)}, {t.ort}</small></button>
-        {:else}<div class="platz">{plant ? 'Zettel hierher ziehen' : 'frei'}</div>{/if}
+        {:else}<div class="platz">{!plant ? 'frei' : !lager.einfach ? 'Zettel hierher ziehen' : lager.alleFragen ? 'Links aussuchen' : 'Zeit für dich'}</div>{/if}
       </div>
     {/each}
     <div class="privat">
-      {#if plant}
+      {#if plant && !(lager.einfach && lager.leute)}
         {#each angebote as p (p.id)}<button class={{ an: priv === p.id }} aria-pressed={priv === p.id} onclick={() => waehle(p.id)}><span>{p.titel}</span><small>{p.std} Std, Akku +{privatGewinn(p, lager.presseAbend).akku}</small></button>{/each}
-      {:else}<div class={['platz voll', { leer: !gewaehlt, jetzt: z.phase === 'privat', vorbei: z.phase === 'abend' }]} style:--c="var(--privat)"><b>{gewaehlt?.titel ?? 'Feierabend'}</b>{#if gewaehlt}<small>ab 17:00, {gewaehlt.std} Std</small>{/if}</div>{/if}
+      {:else}<div class={['platz voll', { leer: !gewaehlt, jetzt: z.phase === 'privat', vorbei: z.phase === 'abend' }]} style:--c="var(--privat)"><b>{gewaehlt?.titel ?? 'Feierabend'}</b>{#if plant && !gewaehlt && angebote.length}<small>Wer winkt, hat Zeit</small>{/if}{#if gewaehlt}<small>ab 17:00, {gewaehlt.std} Std</small>{/if}</div>{/if}
     </div>
     <div class="los">
-      {#if plant}
+      {#if plant && lager.einfach}
+        {#if vorschau.matt && !lager.privat}<p class="matt">Dein Akku wird knapp</p>{/if}
+        <button class={['knopf', 'gross', { winkt: z.folgen.length === 0 && lager.rundgang === null }]} onclick={los} disabled={lager.frei < 0}>{lager.plan.length || lager.privat ? 'Tag beginnen' : 'Weiter'}</button>
+      {:else if plant}
         <div class="presse"><span>Presse dabei?</span>
           <button class={{ an: lager.presse }} aria-pressed={lager.presse} onclick={() => lager.setzePresse(true)}>Ja</button>
           <button class={{ an: !lager.presse }} aria-pressed={!lager.presse} onclick={() => lager.setzePresse(false)}>Nein</button>
@@ -88,7 +91,7 @@
         {:else}<p>{lager.plan.length} von 3 Terminen, noch {stunden(Math.max(0, lager.frei))} frei</p>{/if}
         <p class={{ matt: vorschau.matt }}>Akku {z.akku}, am Abend etwa <b>{vorschau.abend}</b>{#if vorschau.matt}. Unter {AKKU_MATT} wirkt alles halb{/if}</p>
         <button class="knopf" onclick={los} disabled={lager.frei < 0}>{lager.plan.length || lager.privat ? 'Tag beginnen' : 'Heute nichts tun'}</button>
-      {:else}<p>{z.presseHeute ? 'Mit Presse' : 'Ohne Presse'}</p>{/if}
+      {:else if !lager.einfach}<p>{z.presseHeute ? 'Mit Presse' : 'Ohne Presse'}</p>{/if}
     </div>
   </div>
 </section>
@@ -120,6 +123,15 @@
   .privat .an { background: var(--privat); color: #fff; }
   .los { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.82rem; line-height: 1.15; }
   .los .knopf { margin-top: auto; padding: 0.42rem 0.5rem; text-align: center; font-size: 1rem; }
+  .einfach .reihe { grid-template-columns: repeat(3, 1fr) 0.8fr 1fr; }
+  .einfach.laeuft .reihe { grid-template-columns: repeat(3, 1fr) 1fr 0; }
+  .einfach .platz { min-height: 3.6rem; }
+  .einfach .privat { align-content: stretch; }
+  .einfach .los { justify-content: center; }
+  .los .gross { margin: 0; flex: 1; font-size: 1.2rem; background: var(--rot); }
+  .los .gross:hover { background: #a52f1a !important; }
+  .winkt { animation: winkt 1.6s ease-in-out infinite; }
+  @keyframes winkt { 50% { box-shadow: 0 0 0 0.35rem #ffcf4a; } }
   .presse { display: flex; gap: 0.25rem; align-items: center; }
   .presse span { flex: 1; font-weight: 600; }
   .presse button { font-weight: 600; background: var(--papier); padding: 0.22rem 0.6rem; border-radius: 3px; font-size: 0.9rem; }

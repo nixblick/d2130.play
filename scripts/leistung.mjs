@@ -8,7 +8,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? 
 try {
   for (const stufe of ['sparsam', 'mittel', 'hoch']) {
     const seite = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-    await seite.addInitScript((s) => localStorage.setItem('game-d2130-einstellungen', JSON.stringify({ stufe: s, gewaehlt: true })), stufe);
+    await seite.addInitScript((s) => localStorage.setItem('game-d2130-einstellungen', JSON.stringify({ ansicht: 'alles', stufe: s, gewaehlt: true })), stufe);
     const t0 = Date.now();
     await seite.goto('http://127.0.0.1:5138/');
     await seite.getByRole('button', { name: 'Neues Spiel' }).click({ timeout: 40000 });

@@ -22,6 +22,8 @@ Stand 28.12.2026 · Vorgabe des Auftraggebers: Der Code bleibt in Bausteinen. Wa
 | `leute` | ja | Mama, Oma, Schatz, die Kleine und Freunde stehen mit Namen auf der Tagesleiste. Wer heute etwas mit dir vorhat, winkt und sagt es, ein Klick verabredet euch. Sie sehen dir an, wenn ihr euch zu selten trefft, und schlafen nachts. Umbenennen in den Einstellungen. Nur mit `landkarte` | Nach einer Antwort stehen neun namenlose Figuren im Kreis um den Ort | Wunsch des Auftraggebers | 30.12.2026 |
 | `laden` | ja | Nachts füllt sich ein großer Akku langsam bis zum Wert am Morgen, auch oben und am Handy. Abends steht schon da, bis wohin | Der Akku springt am Morgen auf den neuen Wert | Rückmeldung eines Testers, d2130.play Nr. 5 | 30.12.2026 |
 
+**Einfach oder alles** ist kein Baustein, sondern eine Einstellung des Spielers: `einfach-spielen.md`.
+
 **Neuer Baustein:** Eintrag in `src/bausteine.ts`, im Code `lager.baustein('name')` abfragen, den alten Weg stehen lassen, Zeile hier ergänzen, Probe im Browserlauf für beide Seiten.
 
 ## Geparkt, noch nie gebaut

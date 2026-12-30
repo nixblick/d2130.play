@@ -2,7 +2,7 @@
   import { lager } from './lager.svelte';
   import { LAND_NAME, mio, mrd } from './namen';
   import { druckWort, HEBEL_KNOPF, standWort } from './hebel';
-  import { leer, probeBlatt, probeEtat, vergleiche } from './vorschau';
+  import { leer, passenderKredit, probeBlatt, probeEtat, vergleiche } from './vorschau';
   import { ANTRAG, etatStand, VORLAGE_POSTEN } from '../regeln/etat';
   import { druckBlattGrund } from '../regeln/jahr';
   import { aktiv, blatt, posten as subvention, stecktSchon, steuer, zaehlt } from '../regeln/jahr-geld';
@@ -94,7 +94,7 @@
   const k = $derived(kredit ?? land?.kredit ?? 0);
   /** Was nach allen Reglern in der Kasse läge, wenn der Kredit bliebe, wie er ist */
   const kasse = $derived((land?.kasse ?? 0) + (p1?.geld ?? 0));
-  const passend = $derived(!bank || !land ? 0 : Math.max(-bank.hoechstens, Math.min(bank.hoechstens, land.kredit + (kasse < 0 ? Math.ceil(-kasse / bank.schritt) : -Math.floor(kasse / bank.schritt)) * bank.schritt)));
+  const passend = $derived(!bank || !land ? 0 : passenderKredit(kasse, land.kredit, bank));
   /** Plant das Land selbst neue Schulden, macht dein Geld erst einmal die kleiner */
   const wenigerNeu = $derived(etat.schulden.neu + k > 0);
   /** eigenes Geld, das noch keinen Zweck hat */

@@ -1,6 +1,9 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- **Einfach anfangen:** Die erste Seite hat einen großen Knopf. Drei kurze Karten erklären, worum es geht und fragen, was man spielen will: ein ganz normaler Mensch, die Regierung in Berlin oder ein Bundesland
+- **Rundgang:** Ein Lichtkegel zeigt am ersten Morgen, was wo liegt, je ein bis zwei Sätze und „Weiter“. Im Menü lässt er sich wiederholen
+- **Einfache Ansicht:** Der Tag ist mit drei Fragen geplant, es gibt höchstens drei Antworten auf einmal, drei Regler fürs Geld und ein Schlussbild auf einen Blick, das zwischen „etwas“ und „deutlich besser“ unterscheidet. Alles andere liegt einen Klick weiter. Die Regeln bleiben gleich, im Menü wechselt man jederzeit
 - **Worum es geht** (Tester, #6): Jedes Gespräch beginnt mit einem Satz in Alltagssprache, der sagt, was los ist und was du entscheidest
 - **Am Handy erledigt ist auch links erledigt** (Tester, #7): Wer dem Bus am Handy hilft, findet die Panne nicht noch einmal auf dem Tisch. Das kostet 3 Akku. Am Knopf steht, ob die Antwort die Frage erledigt oder ob du hinmusst. Auch Liegengebliebenes per Nachricht ist damit vom Tisch
 - **Mehr Aufgaben nach dem März** (Tester, #7): 17 Alltagsfragen bleiben bis in den Sommer oder Winter, auch in den Ländern

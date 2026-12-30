@@ -69,6 +69,10 @@ export function probeEtat(z: JZ, ebene: EtatEbene, plan: Zahlen, kredit?: number
   const a = { a: 'etat' as const, ebene, plan, ...(kredit !== undefined && { kredit }) };
   return { ...probeVorlage(z, a, etatGrund(z, reg, a), etatAkku(z, reg, a)), geld: Object.entries(plan).reduce((s, [id, pct]) => { const p = etatPosten(reg, ebene, id)!; return s + etatGeld(p, pct) - etatGeld(p, etatStand(z, ebene, id)); }, 0) };
 }
+/** Der Kredit, mit dem die Kasse aufgeht: Fehlt etwas, borgst du es. Bleibt etwas übrig, zahlst du damit Schulden ab */
+export function passenderKredit(kasse: number, kredit: number, bank: { schritt: number; hoechstens: number }) {
+  return Math.max(-bank.hoechstens, Math.min(bank.hoechstens, kredit + (kasse < 0 ? Math.ceil(-kasse / bank.schritt) : -Math.floor(kasse / bank.schritt)) * bank.schritt));
+}
 export function probeBlatt(z: JZ, l: Omit<Extract<JahrAktion, { a: 'blatt' }>, 'a'>): Probe {
   const a = { a: 'blatt' as const, ...l };
   return probeVorlage(z, a, blattGrund(z, reg, a), blattAkku(a));
