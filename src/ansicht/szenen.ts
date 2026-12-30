@@ -5,7 +5,10 @@ import type { Abstimmung, LandId, Meldung, Volksabstimmung } from '../regeln/jah
  * Was im Spieljahr nicht in einer Liste stehen soll, sondern erlebt wird: Abstimmungen, der Sprung über Wochen, ein Bruch, eine Wahl.
  * Die Szenen lesen nur den Spielstand, sie ändern ihn nie. Nach dem Laden kommen sie nicht noch einmal.
  */
-export type Szene = { art: 'abstimmung'; tag: string; a: Abstimmung; abends: boolean } | { art: 'macht'; tag: string; m: Meldung[]; abends: boolean } | { art: 'wahl'; tag: string; abends: boolean } | { art: 'sprung'; tag: string; abends: false } | { art: 'volk'; tag: string; v: Volksabstimmung; abends: false } | { art: 'raus'; tag: string; land: LandId; abends: false };
+export type Szene = { art: 'abstimmung'; tag: string; a: Abstimmung; abends: boolean } | { art: 'macht'; tag: string; m: Meldung[]; abends: boolean } | { art: 'wahl'; tag: string; abends: boolean } | { art: 'sprung'; tag: string; abends: false } | { art: 'volk'; tag: string; v: Volksabstimmung; abends: false } | { art: 'raus'; tag: string; land: LandId; abends: false } | { art: 'hinter'; tag: string; id: string; von: string; bis: string; abends: false };
+
+/** Die Gespräche aus den Wochen dazwischen, auf die noch keine Antwort da ist */
+export const gespraeche = (z: JZ): Szene[] => z.jahr.hinter.map((h): Szene => ({ art: 'hinter', tag: h.tag, id: h.id, von: h.von, bis: z.tag, abends: false }));
 
 /** Diese Meldungen bekommen ein eigenes Bild, alle anderen stehen im Morgenblatt */
 const GROSS: Meldung['art'][] = ['krach', 'rueckzug', 'vertrauen', 'neuwahl', 'koalition'];
@@ -37,6 +40,7 @@ export function szenenAus(vorher: JZ, z: JZ, nacht: boolean): Szene[] {
   }
   for (const land of ['st', 'bw'] as const) if (!vorher.jahr.land[land].raus && j.land[land].raus) l.push({ art: 'raus', tag: z.tag, land, abends: false });
   const morgens = l.findIndex((s) => !s.abends);
-  if (nacht && j.sprung) l.splice(morgens < 0 ? l.length : morgens, 0, { art: 'sprung', tag: z.tag, abends: false });
+  // Erst redet man, dann steht da, was aus den Wochen geworden ist
+  if (nacht) l.splice(morgens < 0 ? l.length : morgens, 0, ...gespraeche(z), ...(j.sprung ? [{ art: 'sprung', tag: z.tag, abends: false } as const] : []));
   return l;
 }

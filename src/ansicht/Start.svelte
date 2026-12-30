@@ -7,7 +7,7 @@
   import type { JahrProtokoll, JahrRolle, LandId } from '../regeln/jahr-typen';
   import { spiele } from '../regeln/spiel';
   import type { Partei, Protokoll, Rolle, Tempo } from '../regeln/typen';
-  import Einstellungen from './Einstellungen.svelte';
+  import Menue from './Menue.svelte';
   import Figur from './Figur.svelte';
   import Einstieg from './Einstieg.svelte';
   import { REPO } from './rueckmeldung';
@@ -18,7 +18,8 @@
   const AB: Record<LandId, string> = { st: '2011-03-21', bw: '2011-04-14' };
   let rolle = $state<JahrRolle>('mensch');
   let tempo = $state<Tempo>('normal');
-  let einst = $state(false);
+  /** Laden und Einstellungen gibt es auch ohne Spiel */
+  let menue = $state<'laden' | 'einstellungen' | null>(null);
   /** 0 Titel, 1 Rolle, 2 Partei, 3 Tempo */
   let schritt = $state(0);
   function fuehle(p: Partei | null) {
@@ -57,6 +58,8 @@
   const FARBE: Record<JahrRolle, string> = { bundesregierung: '#1f3a5f', bundesopposition: '#8a4b1f', mensch: '#2b6ea6', gewerkschaft: '#c23a22', umwelt: '#2f7d4f' };
 </script>
 
+{#snippet wege()}<div class="wege"><button class="knopf hell" disabled={!lager.staende.length} title={lager.staende.length ? '' : 'Hier liegt noch kein Spiel'} onclick={() => (menue = 'laden')}>Spiel laden</button><button class="knopf hell" onclick={() => (menue = 'einstellungen')}>Einstellungen</button></div>{/snippet}
+
 <div class="start">
   <div class="blatt">
     {#if seite === 'einstieg'}<Einstieg zurueck={() => (seite = 'titel')} />
@@ -66,6 +69,7 @@
       <div class="titel">
         {#each [autoJahr, auto] as s, n (n)}{#if s && !s.alt && !s.vorbei}<button class="knopf hell" onclick={() => lager.setze(s.s.protokoll, s.s)}>Weiterspielen, {datum(s.s.tag).tag}</button>{/if}{/each}
         <button class="knopf los" onclick={() => (seite = 'einstieg')}>Neu hier? Einfach anfangen</button>
+        {@render wege()}
         <button class="zurueck" onclick={() => (seite = 'alles')}>Ich kenne mich aus, zeig mir alles</button>
       </div>
     {:else}
@@ -93,7 +97,7 @@
           <button class="knopf hell" onclick={() => neu(false)}>Neues Spiel</button>
         </div>
       </section>
-      <button class="zurueck" onclick={() => (einst = true)}>Einstellungen und Spielstände</button>
+      {@render wege()}
     {:else if auto?.alt}<p class="klein">Dein letztes Spiel lässt sich nicht fortsetzen. {auto.alt}</p>
     {:else if auto?.vorbei}
       <button class="knopf hell weiter" onclick={() => lager.setze(auto.s.protokoll, auto.s)}>Letztes Ergebnis ansehen</button>
@@ -103,7 +107,7 @@
     {#if schritt === 0}{#if !lager.baustein('jahr2011')}
       <div class="unten">
         <button class="knopf los" onclick={() => neu(false)}>Neues Spiel</button>
-        <button class="knopf hell" onclick={() => (einst = true)}>Einstellungen und Spielstände</button>
+        {@render wege()}
       </div>{/if}
     {:else if schritt === 1}
       <h2>Wer bist du?</h2>
@@ -122,7 +126,7 @@
         <button style:--p="#cfc8b4" onclick={() => fuehle(null)}>Keiner davon</button>
       </div>
       <p class="klein">{rolle === 'bundesregierung' || rolle === 'bundesopposition' ? 'Das ist nur deine private Meinung.' : 'Du hast kein Amt und kein Parteibuch.'} Das Spiel zeigt dir in Umfragen und am Wahlabend, wie es deiner Partei geht. Auf deine Wirkung hat das keinen Einfluss. Nur wer dich nach der Wahl anruft, hängt davon ab. Die Antwort bleibt auf diesem Rechner. Gibst du später einen Spielstand weiter, steht nur dein Amt darin.{land ? ' An die Spitze des Landes kommst du hier mit jeder Antwort.' : ''}</p>
-      <button class="knopf hell" onclick={() => (einst = true)}>Parteien umbenennen</button>
+      <button class="knopf hell" onclick={() => (menue = 'einstellungen')}>Parteien umbenennen</button>
     {:else}
       <h2>Wie schnell?</h2>
       <div class="tempi" role="radiogroup" aria-label="Wie schnell?">
@@ -142,7 +146,7 @@
     {/if}
   </div>
 </div>
-{#if einst}<Einstellungen zu={() => (einst = false)} />{/if}
+{#if menue}<Menue seite={menue} zu={() => (menue = null)} />{/if}
 
 <style>
   .start { position: fixed; inset: 0; display: flex; align-items: center; padding-left: 4vw; }
@@ -183,5 +187,8 @@
   .los:hover { background: #a52f1a !important; }
   .fuss { margin-top: 1rem; }
   .titel { display: grid; gap: 0.8rem; justify-items: start; margin-top: 1.6rem; }
-  .titel .knopf { font-size: 1.35rem; padding: 0.95rem 2rem; }
+  .wege { display: flex; gap: 0.7rem; margin-top: 0.9rem; }
+  .titel .wege { margin: 0; }
+  .titel .wege .knopf { font-size: 1.05rem; padding: 0.6rem 1.3rem; }
+  .titel > .knopf { font-size: 1.35rem; padding: 0.95rem 2rem; }
 </style>

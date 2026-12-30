@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { NETZ } from '../src/regeln/netz';
 import { inhalteJahr as inhalte } from '../src/inhalte';
 import { anfangJahr, ausgang, gesperrtJahr, neuesJahr, pruefeJahrStand, schlussbild, spieleJahr, tueJahr } from '../src/regeln/jahr';
 import { blatt, geldSteuer, geldSubvention } from '../src/regeln/jahr-geld';
 import { bewege, neinStimmen, pruefeKrise, standVon, wendeJahr, type JZ } from '../src/regeln/jahr-kern';
 import type { AusgangId, HebelId, JahrRolle, PartnerId } from '../src/regeln/jahr-typen';
-import { letzteUmfrage, mehrheit, neuwahl, sitzeVon, wahltagNach } from '../src/regeln/jahr-wahl';
+import { letzteUmfrage, mehrheit, neuwahl, sitzeVon, tagPlus, wahltagNach } from '../src/regeln/jahr-wahl';
 import { LEVEL_START, thema } from '../src/regeln/spiel';
 import type { Antwort, Tempo } from '../src/regeln/typen';
 import { keinDelta } from '../src/regeln/wahl';
@@ -109,6 +110,7 @@ const WEGE: Record<AusgangId, [JahrRolle, JahrArt]> = {
   opposition: ['bundesopposition', plan({ h12: 'gegenrechnung', h21: 'reichtumssteuer' })],
   minderheit: ['bundesregierung', plan(BRUCH, { angebot: () => 'rot' })],
   schwarz_rot: ['bundesregierung', plan({ ...BRUCH, r22: 'buendnis' }, { angebot: () => 'rot', wunsch: (z) => (z.jahr.weichen.koalition2011 === 'schwarz_rot' ? 'erfuellen' : 'ablehnen') })],
+  schwarz_gruen: ['bundesregierung', plan(BRUCH, { morgens: (z) => (z.jahr.weichen.koalition2011 === 'minderheit' ? [{ a: 'treffen', an: 'gruen' }, { a: 'mehrheit', mit: 'schwarz_gruen' }] : []), wunsch: () => 'erfuellen' })],
   rot_gruen_gelb: ['bundesregierung', plan({ ...BRUCH, r22: 'misstrauen' }, {
     platz: (z) => (z.jahr.weichen.koalition2011 === 'minderheit' && z.jahr.bund === 'regierung' ? 'opposition' : null), angebot: () => 'dunkelrot',
     waehle: (z, t) => t.filter((x) => x.id !== 'r22' || standVon(z, reg, 'dunkelrot') >= 40).sort((a, b) => Number(!!WICHTIG[b.id]) - Number(!!WICHTIG[a.id])),
@@ -126,7 +128,9 @@ describe('Ausgänge: Jeder ist erreichbar und läuft bis zum Schlussbild', () =>
         const { z, p, tage } = spielJahr(art, rolle, tempo, 5);
         if (ausgang(z) !== id) console.log(id, tempo, ausgang(z), z.jahr.chronik.map((m) => `${m.tag.slice(5)} ${m.text}`).join(' | '));
         expect(ausgang(z)).toBe(id);
-        expect(tage.every((t) => t.themen > 0)).toBe(true);
+        // Einzige Ausnahme: der Morgen, an dem sich eine angesetzte Neuwahl noch abwenden lässt. Da ist das die Frage
+        const verloren = z.jahr.abstimmungen.find((a) => a.id === 'vertrauen' && !a.angenommen)?.tag;
+        expect(tage.filter((t) => !t.themen && !(verloren && t.tag > verloren && t.tag <= tagPlus(verloren, NETZ.frist)))).toEqual([]);
         const s = schlussbild(z, inhalte);
         expect(s.titel).toBeTruthy();
         expect(z.jahr.krisentage.length).toBeLessThanOrEqual(6);

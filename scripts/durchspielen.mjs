@@ -58,7 +58,7 @@ try {
     const zettel = await seite.evaluate(() => {
       const k = document.querySelector('.zettelknopf'), r = k?.getBoundingClientRect();
       if (!r || document.querySelector('.nicht-im-bild')) return '';
-      if (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== k) return document.querySelector('[aria-label="Akte"], [aria-label="Einstellungen und Spielstände"]') ? '' : 'nicht anklickbar';
+      if (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== k) return document.querySelector('[aria-label="Akte"], .schleier.oben') ? '' : 'nicht anklickbar';
       const zu = [...document.querySelectorAll('button')].find((b) => { const a = b.getBoundingClientRect(); return b !== k && a.width && b.checkVisibility() && a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom && b.closest('.schleier, .dialog, .handy, .level'); });
       return zu ? `verdeckt „${zu.innerText.slice(0, 30)}“` : '';
     });
@@ -136,6 +136,9 @@ try {
     await bild(`raender-${wo}`);
   };
   const klick = (n, o = {}) => seite.getByRole('button', { name: n, exact: true, ...o }).first().click();
+  const menue = seite.locator('.schleier.oben');
+  const imMenue = async (n) => { await klick('Menü'); await menue.getByRole('button', { name: n, exact: true }).click(); };
+  const menueZu = async () => { await menue.getByRole('button', { name: 'Zurück', exact: true }).click(); await menue.getByRole('button', { name: 'Weiterspielen', exact: true }).click(); };
   /** Welcher Partei man sich nah fühlt, darf auf dem Bildschirmfoto nicht zu sehen sein: Mit jeder Partei ist es Punkt für Punkt dasselbe Bild */
   const parteiGeheim = async (wo) => {
     const wahl = seite.getByLabel(/Partei, der du dich nah fühlst/), bilder = [];
@@ -143,14 +146,16 @@ try {
     const ruhig = await seite.evaluate(() => { const r = window.__tisch.ruhig; window.__zeit.haelt = window.__tisch.ruhig = true; return r; });
     // Ein Flug, der noch läuft, darf erst ankommen
     if (stufe !== 'sparsam') await seite.waitForTimeout(2000);
-    await klick('Menü');
+    await imMenue('Einstellungen');
     const eigene = await wahl.inputValue(), alle = await wahl.locator('option').evaluateAll((l) => l.map((o) => o.value));
+    await seite.keyboard.press('Escape');
     await seite.keyboard.press('Escape');
     // Die eigene zuletzt, dann ist hinterher alles wie vorher
     for (const p of [...alle.slice(0, 4).filter((x) => x !== eigene), eigene]) {
-      await klick('Menü');
+      await imMenue('Einstellungen');
       await wahl.selectOption(p);
       await seite.keyboard.press('Escape');
+    await seite.keyboard.press('Escape');
       await seite.getByRole('button', { name: /^(Das nervt \/ Das ist gut|Sag uns, was nervt)$/ }).first().click();
       const b = seite.locator('.foto img');
       await b.waitFor();
@@ -337,8 +342,8 @@ try {
       await seite.waitForTimeout(200);
       if (!(await gespeichert('auto'))?.gelesen?.includes('n01')) fehler.push('Gelesen wird nicht gemerkt');
       // Auf Platz 5 sichern. Was später gelesen wird, darf diesen Stand nicht verändern
-      await klick('Menü');
-      await seite.locator('.platz', { hasText: 'Platz 5' }).getByRole('button', { name: 'Speichern' }).click();
+      await imMenue('Spiel speichern');
+      await menue.locator('[data-stand="5"]').click();
       // Der Fokus bleibt im Fenster, auch nach vielen Tabs
       for (let i = 0; i < 25; i++) await seite.keyboard.press('Tab');
       if (!(await seite.evaluate(() => !!document.activeElement?.closest('[role=dialog]')))) fehler.push('Tab verlässt das offene Fenster');
@@ -346,7 +351,7 @@ try {
       await seite.mouse.click(3, 3);
       await seite.keyboard.press('Shift+Tab');
       if (!(await seite.evaluate(() => !!document.activeElement?.closest('[role=dialog]')))) fehler.push('Nach einem Klick daneben verlässt Tab das offene Fenster');
-      await klick('Zurück ins Spiel');
+      await menueZu();
       // einmal wirklich ziehen
       const v = await zettel.nth(2).boundingBox(), n = await seite.locator('[data-platz="0"]').boundingBox();
       await seite.mouse.move(v.x + 60, v.y + 15);
@@ -432,13 +437,13 @@ try {
         await seite.waitForTimeout(150);
         if ((await busschild.count()) || (await wo())) fehler.push('Der Bus fährt auch auf anderen Karten');
         await klick('Landschaft');
-        await klick('Menü');
+        await imMenue('Einstellungen');
         await seite.getByLabel('Der Adenauer-Bus fährt über die Karte').click();
-        await klick('Zurück ins Spiel');
+        await menueZu();
         if ((await busschild.count()) || (await wo())) fehler.push('Der Bus fährt, obwohl er abgeschaltet ist');
-        await klick('Menü');
+        await imMenue('Einstellungen');
         await seite.getByLabel('Der Adenauer-Bus fährt über die Karte').click();
-        await klick('Zurück ins Spiel');
+        await menueZu();
         await stell('2011-10-26');
         if ((await busschild.count()) || (await wo())) fehler.push('Der Bus ist nach dem 25.10. noch da');
         await stell(null);
@@ -602,11 +607,11 @@ try {
       if (await k.count()) await k.click();
       await seite.locator('.zettel .z:not(.zu)').first().click();
       for (const s of stufe === 'sparsam' ? ['mittel', 'sparsam'] : ['mittel', stufe]) {
-        await klick('Menü');
+        await imMenue('Einstellungen');
         await seite.getByLabel('Grafik').selectOption(s);
         await seite.locator('.laedt').waitFor();
         await seite.locator('.laedt').waitFor({ state: 'detached', timeout: 20000 });
-        await klick('Zurück ins Spiel');
+        await menueZu();
       }
       if ((await seite.locator('canvas').count()) !== 1 || (await seite.locator('.plan .voll').count()) !== 1) fehler.push('Grafikwechsel verliert Tisch oder Plan');
       const vorher = (await seite.locator('.zettel .z > b').allInnerTexts()).join();
@@ -626,21 +631,24 @@ try {
         }
         await k.click();
       }
-      await klick('Menü');
-      const menue = seite.getByRole('dialog', { name: 'Einstellungen und Spielstände' });
       // Speichern und wieder laden, mit Handyarbeit und Beitrag im Spielstand
       const vor = await werte();
-      await menue.locator('.platz', { hasText: 'Platz 1' }).getByRole('button', { name: 'Speichern' }).click();
-      await menue.locator('.platz', { hasText: 'Platz 1' }).getByRole('button', { name: 'Laden' }).click();
+      await imMenue('Spiel speichern');
+      await menue.locator('[data-stand="1"]').click();
+      await menue.locator('[data-stand="1"]', { hasText: 'gespeichert am' }).waitFor();
+      await bild('46-speichern');
+      await menueZu();
+      await imMenue('Spiel laden');
+      await menue.locator('[data-stand="1"]').click();
       await menue.waitFor({ state: 'detached' });
       if ((await werte()) !== vor) fehler.push('Platz 1 lädt andere Werte');
       for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Auf geht’s|Weiter)$/]) {
         const k = seite.getByRole('button', { name: n });
         if (await k.count()) await k.click();
       }
-      await klick('Menü');
+      await imMenue('Einstellungen');
       await bild('46-einstellungen');
-      await klick('Zurück ins Spiel');
+      await menueZu();
       await seite.locator('.level button').first().click();
       await bild('47-akte');
       await klick('Akte schließen');
@@ -740,8 +748,8 @@ try {
   if (!neu) fehler.push('Im neuen Spiel fehlt die erste Nachricht');
   const heute = seite.getByRole('button', { name: /^(An den Tisch|Auf geht’s|Weiter)$/ });
   if (await heute.count()) await heute.click();
-  await klick('Menü');
-  await seite.locator('.platz', { hasText: 'Platz 5' }).getByRole('button', { name: 'Laden' }).click();
+  await imMenue('Spiel laden');
+  await menue.locator('[data-stand="5"]').click();
   await seite.waitForTimeout(200);
   const an5 = seite.getByRole('button', { name: /^(An den Tisch|Auf geht’s|Weiter)$/ });
   if (await an5.count()) await an5.click();
@@ -767,9 +775,9 @@ try {
     await bild('96-erster-tag');
     // Einstieg aus, Filter an, Einstieg wieder an: Der Filter darf nicht ohne Schalter stehen bleiben
     const schalteEinstieg = async () => {
-      await klick('Menü');
+      await imMenue('Einstellungen');
       await seite.getByLabel('Beim ersten Spiel kommt nach und nach mehr dazu').click();
-      await klick('Zurück ins Spiel');
+      await menueZu();
     };
     await schalteEinstieg();
     await klick('Wer regiert');
@@ -822,7 +830,7 @@ try {
     for (const [alt, soll] of [[{ stufe: 'mittel' }, 'hoch'], [{ stufe: 'mittel', gewaehlt: true }, 'mittel']]) {
       await seite.evaluate((a) => localStorage.setItem('game-d2130-einstellungen', JSON.stringify({ ansicht: 'alles', ...a })), alt);
       await seite.reload();
-      await seite.getByRole('button', { name: 'Einstellungen und Spielstände' }).click({ timeout: 40000 });
+      await seite.getByRole('button', { name: 'Einstellungen' }).click({ timeout: 40000 });
       const da = await seite.getByLabel('Grafik').inputValue();
       if (da !== soll) fehler.push(`Gemerkt war ${JSON.stringify(alt)}, eingestellt ist ${da}`);
     }

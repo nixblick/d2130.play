@@ -8,6 +8,8 @@
   import { probe } from './vorschau';
   import type { PartnerId } from '../regeln/jahr-typen';
   import { inhalteJahr } from '../inhalte';
+  import { NETZ, treffenGrund } from '../regeln/netz';
+  import Draht from './Draht.svelte';
   import Halt from './Halt.svelte';
   import Effekt from './Effekt.svelte';
   const reg = lager.reg;
@@ -31,6 +33,7 @@
   <div>
     <h3>{TITEL}</h3>
     <p>{eigen} Sitze im Bundestag, {noetig} braucht die eigene Mehrheit.{j.wahltag ? ` Gewählt wird am ${datum(j.wahltag).tag} ${j.wahltag.slice(0, 4)}.` : ''}</p>
+    {#if lager.wege.length}<button class="knopf runde" onclick={() => { lager.blatt = null; lager.wegeVertagt = false; }}>Mit wem könnte man jetzt regieren?</button>{/if}
     {#if lager.runde && lager.vertagt}<button class="knopf runde" onclick={() => { lager.vertagt = false; lager.blatt = null; }}>Zurück zu den offenen Forderungen von heute</button>{/if}
     {#each j.regiert as p (p)}
       <div class="p">
@@ -53,6 +56,10 @@
       <div class="p">
         <Halt {p} />
         <p class="klein">{#if verprellt(z, p)}Hilft dir bis {datum(j.gesperrtBis[p]!).tag} nicht mehr.{:else}{sitzeVon(j, z.tag, [p])} Sitze.{#if z.tag > '2011-04-01' || !partner(p).lage.includes('Fukushima')}{' '}{lager.text(partner(p).lage).replace(/^\p{Ll}/u, (b) => b.toUpperCase())}.{/if}{/if}</p>
+        {#if !p.startsWith('schwarz')}
+          {const treff = $derived(treffenGrund(z, p))}
+          <p class="draht"><span>Dein Draht</span><Draht {p} />{#if j.bund}<button class="knopf hell" disabled={!!treff} title={treff ?? 'Unter vier Augen, ohne Protokoll'} onclick={() => lager.tue({ a: 'treffen', an: p })}>Treffen, Akku −{NETZ.treffenAkku}</button>{/if}</p>
+        {/if}
         {#if x}
           {const e = $derived(probe(z, { a: 'angebot', an: p }))}
           <div class="angebot"><b>Wünscht sich: {lager.text(x.text)}</b>{#if e}<Effekt {e} zeile />{/if}
@@ -60,7 +67,7 @@
         {/if}
       </div>
     {/each}
-    <p class="klein erkl">{hatMehrheit(j) ? `Noch braucht die Regierung diese Stimmen nicht. Ab ${HILFT_AB} würden sie einem Gesetz helfen, wenn du ihnen vorher einen Wunsch erfüllt hast.` : `Jedes Gesetz braucht jetzt fremde Stimmen. Eine Partei hilft ab ${HILFT_AB}, und jede Hilfe kostet einen erfüllten Wunsch. Ein Angebot am Morgen, höchstens eins am Tag.`}</p>
+    <p class="klein erkl">{hatMehrheit(j) ? `Noch braucht die Regierung diese Stimmen nicht. Ab ${HILFT_AB} würden sie einem Gesetz helfen, wenn du ihnen vorher einen Wunsch erfüllt hast. Ab Draht ${NETZ.redet} reden sie über eine gemeinsame Regierung, falls die Koalition zerbricht.` : `Jedes Gesetz braucht jetzt fremde Stimmen. Eine Partei hilft ab ${HILFT_AB}, und jede Hilfe kostet einen erfüllten Wunsch. Ein Angebot am Morgen, höchstens eins am Tag.`}</p>
   </div>
 </div>
 
@@ -78,5 +85,7 @@
   .zusage small { display: block; font-weight: 600; }
   .angebot { background: var(--holz); border-radius: 3px; padding: 0.6rem 0.8rem; margin-top: 0.4rem; }
   .angebot .knopf { margin-top: 0.5rem; padding: 0.4rem 0.8rem; }
+  .draht { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.4rem; }
+  .draht .knopf { padding: 0.3rem 0.7rem; font-size: 0.93rem; margin-left: auto; }
   .runde { margin: 0.6rem 0; }
 </style>

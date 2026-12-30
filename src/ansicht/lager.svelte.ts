@@ -7,15 +7,16 @@ import { anfangJahr, naechsterSpieltag, neuesJahr, spieleJahr, tueJahr } from '.
 import { standVon, type JZ } from '../regeln/jahr-kern';
 import type { JahrAktion, JahrProtokoll, JahrRolle, LandId, PartnerId, Platz, TopfId } from '../regeln/jahr-typen';
 import { amtVon, angebotLand, LAENDER as LANDTAGE, regierungIn } from '../regeln/land';
+import { abwendbarBis, wege } from '../regeln/netz';
 import { meineToepfe } from '../regeln/toepfe';
 import type { Aktion, Amt, AtomAntwort, Gebiet, LevelId, Partei, Protokoll, Ressort, Rolle, Tempo, Thema, Zustand } from '../regeln/typen';
 import type { Karte } from '../karte/art';
 import type { Blick, Stufe } from '../tisch/tisch';
 import { FARBE_HEX, NAMEN, PARTEI_FARBE, type NameId } from './namen';
-import { alleStaende, istJahrProtokoll, speichere, VON_SELBST, type Handystand, type Stand } from './speicher';
+import { alleStaende, DAVOR, istJahrProtokoll, speichere, VON_SELBST, type Handystand, type Stand } from './speicher';
 import { handypost } from './handypost';
 import { busfrageOffen } from '../inhalte/buspost';
-import { gleichDran, szenenAus, type Szene } from './szenen';
+import { gespraeche, gleichDran, szenenAus, type Szene } from './szenen';
 import { ton } from './ton';
 import { Zeit } from './zeit.svelte';
 
@@ -53,6 +54,7 @@ function gemerkt(): Einstellungen {
   }
 }
 
+export type MenueSeite = 'menue' | 'speichern' | 'laden' | 'einstellungen';
 export type Angebot = { land: LandId; wer: 'regierung' | 'opposition' | 'rat'; aemter: Amt[]; regierung: Partei[] };
 
 class Lager {
@@ -82,6 +84,7 @@ class Lager {
   ort = $state('Berlin');
   akte = $state<LevelId | 'klima-app' | 'ton' | null>(null);
   menue = $state(false);
+  menueSeite = $state<MenueSeite>('menue');
   /** Offenes Blatt im Spieljahr: Geld, Haushalte und Subventionen mit ihren Reitern oder die Koalition */
   blatt = $state<Blatt | null>(null);
   /** Welcher Topf und welches Land auf dem Blatt liegen */
@@ -95,6 +98,10 @@ class Lager {
   szenen = $state.raw<Szene[]>([]);
   /** Beschluss am Morgen: die Runde der Partner oder eine Drohung, die man weggelegt hat */
   vertagt = $state(false);
+  /** Wer könnte jetzt mit wem regieren? Kommt von selbst, bis man es weglegt */
+  wegeVertagt = $state(false);
+  /** Gerade auf „Alles“ umgeschaltet: Dann steht da, wie man zurückkommt */
+  neuAlles = $state(false);
   /** Beantwortete Anrufe von heute, damit man die Reaktion noch lesen kann */
   gesprochen = $state<Record<string, [string, string]>>({});
   testzettel = $state(false);
@@ -139,13 +146,20 @@ class Lager {
   });
   /** Liegt ein Fenster vor dem Spiel? Dann gehören ihm auch die Tasten */
   get davor() {
-    return this.menue || this.testzettel || !!this.akte || !!this.blatt;
+    return this.menue || this.testzettel || !!this.akte || !!this.blatt || this.verhandelt;
   }
+  /** Mögliche neue Mehrheiten heute Morgen, leer, solange es nichts zu verhandeln gibt */
+  wege = $derived.by(() => (this.jahr ? wege(this.jahr, this.reg) : []));
   stand = (p: PartnerId) => standVon(this.jahr!, this.reg, p);
   /** Wer im Bund regiert, als Farben. Die beiden Schwesterparteien teilen sich eine */
   get bundRegierung(): Partei[] {
     if (!this.jahr || this.zeigeEcht) return BUND_REGIERUNG;
     return [...new Set(this.jahr.jahr.regiert.map((p) => (p === 'schwarz_sued' ? 'schwarz' : p) as Partei))];
+  }
+
+  /** Liegt die Frage nach einer neuen Mehrheit auf dem Bild? */
+  get verhandelt() {
+    return this.wege.length > 0 && !this.wegeVertagt && !this.szene && !this.unterwegs && !this.sendungAn;
   }
 
   /** Akku, wie man ihn gerade sieht: Über Nacht lädt er sichtbar bis zum Wert des neuen Tages */
@@ -226,9 +240,11 @@ class Lager {
     this.alleFragen = !!id;
   }
   setzeAnsicht(a: 'einfach' | 'alles') {
+    const vorher = this.einstellungen.ansicht;
     this.einstellungen.ansicht = a;
     this.merkeEinstellungen();
     if (!this.z) return;
+    this.neuAlles = a === 'alles' && vorher === 'einfach';
     this.rundgang = null;
     if (a === 'alles') return;
     // Was dadurch verschwindet, darf nicht eingeschaltet zurückbleiben
@@ -240,6 +256,7 @@ class Lager {
   }
   /** Zurück zum Startbildschirm. Gespeichert ist nach jeder Handlung */
   verlasse() {
+    this.neuAlles = false;
     this.z = null;
     this.protokoll = null;
     this.rundgang = null;
@@ -336,13 +353,15 @@ class Lager {
   }
   /** Ein Stand aus einer Datei bringt nichts Gelesenes mit, dann ist am Handy alles wieder neu. */
   setze(p: Protokoll | JahrProtokoll, handy: Partial<Handystand> = {}, frisch = false) {
+    this.hebeAuf(p);
     this.ladung++;
     this.gelesen = [...new Set([...(handy.gelesen ?? []), ...(handy.weg ?? [])])];
     this.weg = [...(handy.weg ?? [])];
     this.protokoll = p;
     if (istJahrProtokoll(p)) this.z = p.aktionen.length ? spieleJahr(p as JahrProtokoll, inhalteJahr) : anfangJahr(p as JahrProtokoll, inhalteJahr);
     else this.z = p.aktionen.length ? spiele(p as Protokoll, inhalte) : anfang(p as Protokoll, inhalte);
-    this.szenen = [];
+    this.szenen = this.jahr ? gespraeche(this.jahr) : [];
+    this.wegeVertagt = this.neuAlles = false;
     this.nachtAb = this.vorher = null;
     this.blatt = this.chefsache = this.akkuVon = null;
     this.topf = 'privat';
@@ -356,6 +375,12 @@ class Lager {
     this.filter = this.land = null;
     this.da = handypost(this.z, this.inhalte, this.baustein('adenauerbus')).map((n) => n.id).slice(0, frisch ? 1 : undefined);
     this.zeigeTisch(undefined, frisch);
+  }
+  /** Was ein neues oder geladenes Spiel ablöst, liegt danach unter „Das Spiel davor“ */
+  private hebeAuf(p: Protokoll | JahrProtokoll) {
+    const alt = this.staende.find((s) => s.platz === VON_SELBST[istJahrProtokoll(this.protokoll ?? p) ? 'jahr' : 'testmonat']);
+    if (!alt?.protokoll.aktionen.length || JSON.stringify(alt.protokoll) === JSON.stringify(p)) return;
+    void speichere({ ...alt, platz: DAVOR }).then(() => this.ladeStaende(), () => {});
   }
   private leerePlan() {
     this.plan = [];
@@ -392,6 +417,7 @@ class Lager {
       this.leerePlan();
       this.morgen = true;
       this.vertagt = false;
+      this.merkeWege(vorher as JZ);
       this.gesprochen = {};
       this.sendungAn = !!this.z.sendung && !this.z.jahr?.sprung;
       this.zeigeEcht = false;
@@ -420,6 +446,15 @@ class Lager {
       this.pruefeNacht();
     } else this.zeigeTisch(vorher);
     return true;
+  }
+  private lage = '';
+  /** Die Frage kommt wieder, wenn sich etwas bewegt hat: neue Lage, ein Treffen gestern oder eine Frist, die läuft */
+  private merkeWege(vorher: JZ) {
+    const z = this.jahr;
+    if (!z) return;
+    const lage = [z.jahr.weichen.koalition2011, z.jahr.wahltag, ...this.wege.filter((w) => !w.grund).map((w) => w.id)].join();
+    this.wegeVertagt = lage === this.lage && z.jahr.treffenTag !== vorher.tag && !abwendbarBis(z);
+    this.lage = lage;
   }
   private vorher: [FilterId | null] | null = null;
   /** Der Stand vom Abend, solange die Uhr noch nicht weitergelaufen ist */
@@ -575,7 +610,7 @@ class Lager {
   }
   /** Klingelt das Telefon jetzt? Erst nach Sendung und Morgenblatt, und nur einmal */
   get klingelt() {
-    return !this.einfach && !!this.angebot && (!!this.jahr || this.z!.amt === null) && this.z!.phase === 'planen' && !this.sendungAn && !this.szene && !(this.morgen && this.morgenblatt) && !(this.runde && !this.vertagt);
+    return !this.einfach && !!this.angebot && (!!this.jahr || this.z!.amt === null) && this.z!.phase === 'planen' && !this.sendungAn && !this.szene && !(this.morgen && this.morgenblatt) && !(this.runde && !this.vertagt) && !this.verhandelt;
   }
   /** Das Amt, in dem du in dem Gebiet sprichst, das du gerade ansiehst */
   get amtHier(): Amt | null {

@@ -31,7 +31,7 @@
   const name = (id: string) => lager.text(reg.partner.find((p) => p.id === id)?.name ?? id);
   const genau = $derived(!z.jahr.vorhaben.length && !Object.keys(z.jahr.geld.gegeben).length && !regierte.length && s.ausgang === 'schwarz_gelb' && LEVEL.every((k) => z.level[k] === LEVEL_START[k]));
   const LAGE: Record<AusgangId, string> = {
-    schwarz_gelb: 'Die Koalition hat gehalten, wie in Wirklichkeit.', schwarz_rot: 'Der alte Partner ist gegangen, ein neuer sitzt am Tisch. Ohne Neuwahl.', minderheit: 'Regiert wurde bis zuletzt ohne eigene Mehrheit. Jedes Gesetz musste sich seine Stimmen einzeln suchen.',
+    schwarz_gelb: 'Die Koalition hat gehalten, wie in Wirklichkeit.', schwarz_rot: 'Der alte Partner ist gegangen, ein neuer sitzt am Tisch. Ohne Neuwahl.', schwarz_gruen: 'Zwei, die sich nie wollten, regieren zusammen. Ohne Neuwahl, und zum ersten Mal im Bund.', minderheit: 'Regiert wurde bis zuletzt ohne eigene Mehrheit. Jedes Gesetz musste sich seine Stimmen einzeln suchen.',
     rot_gruen_gelb: 'Der Bundestag hat mitten im Jahr eine andere Regierung gewählt.', neuwahl: 'Die Koalition ist zerbrochen, das Land hat neu gewählt.', wahlkampf: 'Die Koalition ist zerbrochen. Gewählt wird erst im neuen Jahr.',
     vorlaeufig: 'Es gibt keinen Haushalt für 2012. Ab Januar zahlt der Staat nur, wozu er schon verpflichtet ist.', opposition: 'Du hast nicht regiert.',
   };
@@ -65,7 +65,7 @@
     {:else if s.ausgang === 'vorlaeufig'}
       <div class="zwei"><div><h3>Läuft weiter</h3><p>Löhne, Renten, alles fest Zugesagte. Steuervorteile gelten, bis ein Gesetz sie ändert. Kredit gibt es höchstens bis zu einem Viertel des alten Haushalts: <Quellen ids={['gg_haushalt', 'wd_haushalt']} /></p>{#if s.laeuftWeiter.length}<p>Deine Schnitte gelten damit noch nicht: {s.laeuftWeiter.map((v) => v.name).join(', ')}.</p>{/if}</div>
         <div><h3>Startet nicht</h3><p>{s.startetNicht.length ? s.startetNicht.map((v) => `${v.name} (${hebelText(v).toLowerCase()})`).join(', ') + '.' : 'Alles, was neu gewesen wäre. Von dir war nichts dabei.'}</p></div></div>
-    {:else if s.ausgang === 'schwarz_rot' || s.ausgang === 'rot_gruen_gelb'}
+    {:else if s.ausgang === 'schwarz_rot' || s.ausgang === 'schwarz_gruen' || s.ausgang === 'rot_gruen_gelb'}
       <div class="zwei">{#each s.partner.filter((p) => p.regiert) as p (p.id)}<div><Halt p={p.id} /><p>{p.wuensche.length ? `Hat bekommen: ${p.wuensche.map(lager.text).join(', ')}.` : 'Hat bisher nichts Eigenes durchgesetzt.'}</p></div>{/each}</div>
     {:else if s.ausgang === 'minderheit'}
       <div class="zwei"><div>{@render liste('Gerettet', s.beschlossen, 'Keins von deinen Vorhaben.')}</div><div>{@render liste('Geplatzt', s.geplatzt, 'Nichts. Was du wolltest, kam durch.')}</div></div>

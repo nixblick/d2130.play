@@ -6,6 +6,7 @@ import {
 } from './jahr-kern';
 import type { AusgangId, Bundeswahl, Jahr, JahrAktion, JahrProtokoll, JahrRegister, JahrRolle, JahrWirkung, LandId, PartnerId, Station, Vorhaben } from './jahr-typen';
 import { kopie } from './kopie';
+import { abwendbarBis, ladeGespraeche, schmiede, sprich, treffenGrund, triff, wege } from './netz';
 import { beschliesseBlatt, DRUCK_AKKU, druckGrund, druckStaerke, druecke, dreheRegler } from './etat';
 import { landAnfang, landbild, landMonat, nimmAmt, pruefeLand, stelleLandweichen, stimmeAb, verlasseLand, volkAnfang, wendeLand } from './land';
 import { bitcoinMonat, tauscheBitcoin } from './bitcoin';
@@ -28,7 +29,7 @@ const regVon = (inhalte: Inhalte): JahrRegister => {
 
 /** Die Spieltage in diesem Tempo, ohne Krisentage. */
 export const jahrTage = (inhalte: Inhalte, tempo: Tempo) => regVon(inhalte).spieljahr.tage.filter((t) => t.tempo.includes(tempo)).map((t) => t.tag);
-export const neuesJahr = (rolle: JahrRolle, tempo: Tempo, inhalte: Inhalte, start?: LandId): JahrProtokoll => ({ fassung: inhalte.fassung, fragen: inhalte.fragenVersion, rolle, tempo, ...(start && { start }), aktionen: [] });
+export const neuesJahr = (rolle: JahrRolle, tempo: Tempo, inhalte: Inhalte, start?: LandId): JahrProtokoll => ({ fassung: inhalte.fassung, fragen: inhalte.fragenVersion, rolle, tempo, ...(start && { start }), denkpause: true, aktionen: [] });
 
 export function anfangJahr(p: JahrProtokoll, inhalte: Inhalte): JZ {
   if (!JAHR_ROLLEN.includes(p.rolle) || !Object.hasOwn(TAGE, p.tempo)) throw new Error('Diese Rolle oder dieses Tempo gibt es nicht');
@@ -39,7 +40,7 @@ export function anfangJahr(p: JahrProtokoll, inhalte: Inhalte): JZ {
     bund, platzSeit: null, krisentage: [], vorhaben: [], einfluss: null0, basis: {}, regiert: ['schwarz', 'schwarz_sued', 'gelb'], gruppen: {}, stufen: {}, protest: {}, spaeter: [], laender: {}, druck: {}, abweichler: 0,
     weichen: { koalition2011: 'schwarz_gelb', krise2011: 'ruhe', vertrauen2011: 'nicht_gestellt', neuwahl2011: 'keine' },
     bundDelta: keinDelta(), zusagen: [], gesperrtBis: {}, krach: {}, ausschuss: null, ausschussBestellt: false, erfuellt: {}, gefallen: {}, verbraucht: {}, angebotTag: null, verhandlungSeit: null, vertrauen: null, misstrauen: null, wahltag: null, ausloeser: null, wahl: null,
-    anrufe: [], drohungen: [], klagen: [], abstimmungen: [], haushalt: 'offen', land: landAnfang(), volk: volkAnfang(reg), direkt: null, geld: geldAnfang(), bitcoin: null, vorlagen: { tag: '', n: 0 }, druckTag: null, zwischenbild: false, sprung: null, meldungen: [], chronik: [], letzte: null,
+    anrufe: [], drohungen: [], klagen: [], abstimmungen: [], haushalt: 'offen', land: landAnfang(), volk: volkAnfang(reg), direkt: null, geld: geldAnfang(), bitcoin: null, netz: { gelb: 2 }, hinter: [], gehoert: [], treffenTag: null, vorlagen: { tag: '', n: 0 }, druckTag: null, zwischenbild: false, denkpause: p.denkpause === true, sprung: null, meldungen: [], chronik: [], letzte: null,
   };
   const da: JZ = { ...z, tag, ereignisse: [], woche: { ...z.woche, ab: tag, ereignisse: [] }, jahr };
   oeffneToepfe(da, reg, true);
@@ -76,10 +77,14 @@ function inDenApril(z: JZ, inhalte: Inhalte, ziel: string) {
 export const istJahr = (z: Zustand): z is JZ => !!z.jahr;
 
 // ---------- Kalender ----------
+/** Der Morgen nach der Vertrauensfrage: Geht sie verloren, kann man da noch etwas tun */
+const danach = ({ jahr: { denkpause, vertrauen } }: JZ) => (denkpause && vertrauen ? [tagPlus(vertrauen.tag, 1)] : []);
 /** Alle Tage nach heute, an denen gespielt werden könnte: aus dem Register oder ein Krisentag, zuletzt Silvester. */
-const kommendeTage = (z: JZ, inhalte: Inhalte) => [...[...new Set([...jahrTage(inhalte, z.tempo), ...z.jahr.krisentage])].filter((d) => d > z.tag && d < TAG.silvester && d !== WAHL_BW).sort(), TAG.silvester];
+const kommendeTage = (z: JZ, inhalte: Inhalte) => [...[...new Set([...jahrTage(inhalte, z.tempo), ...z.jahr.krisentage, ...danach(z)])].filter((d) => d > z.tag && d < TAG.silvester && d !== WAHL_BW).sort(), TAG.silvester];
 /** Voraussichtlich der nächste Spieltag, für die Fristen auf den Zetteln. Welcher es wirklich wird, entscheidet weiterBis(). */
-export const naechsterSpieltag = (z: JZ, inhalte: Inhalte) => kommendeTage(z, inhalte).find((d) => d === TAG.silvester || lohnt({ ...z, tag: d }, inhalte))!;
+/** Ist an diesem Tag etwas offen? Auch die Frage, ob eine neue Mehrheit die Neuwahl noch abwendet, hält das Spiel an */
+const offen = (z: JZ, inhalte: Inhalte) => lohnt(z, inhalte) || (z.jahr.denkpause && !!abwendbarBis(z) && wege({ ...z, phase: 'planen' }, regVon(inhalte)).length > 0);
+export const naechsterSpieltag = (z: JZ, inhalte: Inhalte) => kommendeTage(z, inhalte).find((d) => d === TAG.silvester || offen({ ...z, tag: d }, inhalte))!;
 /**
  * Geht zum nächsten Tag, an dem für dich etwas offen ist. Einen leeren Tag gibt es nicht, was an ihm geschah, läuft im Sprung.
  * Ob etwas offen ist, zeigt sich erst danach: In der Nacht kann ein Krach enden oder eine Regierung wechseln, und die Frage dazu fällt weg.
@@ -88,7 +93,7 @@ function weiterBis(z: JZ, inhalte: Inhalte, geh: (z: JZ, ziel: string) => void):
   for (const ziel of kommendeTage(z, inhalte)) {
     const y = kopie(z);
     geh(y, ziel);
-    if (y.phase !== 'planen' || lohnt(y, inhalte)) return y;
+    if (y.phase !== 'planen' || offen(y, inhalte)) return y;
   }
   throw new Error('Nach Silvester geht es nicht weiter');
 }
@@ -254,7 +259,7 @@ function vertrauensfrage(z: JZ, reg: JahrRegister, tag: string) {
 function misstrauensvotum(z: JZ, reg: JahrRegister, tag: string) {
   const j = z.jahr, noetig = mehrheit(j, tag), hilft = standVon(z, reg, 'dunkelrot') >= HILFT_AB && !verprellt(z, 'dunkelrot');
   j.misstrauen = null;
-  if (hatMehrheit(j) || j.regiert.includes('gelb') || j.wahltag) return;
+  if (hatMehrheit(j) || j.regiert.includes('gelb') || j.regiert.includes('gruen') || j.wahltag) return;
   const ja = sitzeVon(j, tag, ['rot', 'gruen', 'gelb', ...(hilft ? (['dunkelrot'] as PartnerId[]) : [])]), da = ja >= noetig;
   j.abstimmungen.push({ id: 'misstrauen', tag, ja, nein: noetig, x: 0, angenommen: da });
   melde(z, { art: 'misstrauen', text: `Misstrauensvotum: ${ja} Ja, nötig sind ${noetig}` }, tag);
@@ -336,6 +341,7 @@ function morgen(z: JZ, inhalte: Inhalte, alt: string) {
   pruefeKrise(z, reg, true);
   weichenAmMorgen(z, reg);
   pruefeLand(z);
+  ladeGespraeche(z, inhalte, alt, z.tag);
   if (tage > 7) {
     z.akku = Math.max(z.akku, 70);
     // Über Wochen kühlt sich alles ab. Im Testmonat reicht die eine Nacht, im Jahr bliebe der Ton sonst nach einem lauten Tag bis Silvester vergiftet
@@ -353,6 +359,7 @@ function morgen(z: JZ, inhalte: Inhalte, alt: string) {
 const neu = (z: JZ) => {
   z.jahr.meldungen = [];
   z.jahr.sprung = null;
+  z.jahr.hinter = [];
 };
 const SCHRITTE: Record<string, (z: JZ, pfad: string) => void> = {
   ausschuss: (z) => void (z.jahr.ausschussBestellt = true),
@@ -490,6 +497,30 @@ export function tueJahr(alt: JZ, a: JahrAktion, inhalte: Inhalte): JZ {
       pruefeKrise(z, reg);
       return z;
     }
+    case 'hinter': {
+      morgens();
+      const z = kopie(alt), grund = sprich(z, inhalte, reg, a.id, a.wahl);
+      if (grund) falsch(grund);
+      return z;
+    }
+    case 'treffen': {
+      const grund = reg.partner.some((p) => p.id === a.an) ? treffenGrund(alt, a.an) : 'Diese Partei gibt es nicht';
+      if (grund) falsch(grund);
+      const z = kopie(alt);
+      triff(z, a.an);
+      pruefeKrise(z, reg);
+      return z;
+    }
+    case 'mehrheit': {
+      const w = wege(alt, reg).find((x) => x.id === a.mit);
+      if (!w) return falsch('Diese Mehrheit gibt es heute nicht');
+      if (w.grund) falsch(w.grund);
+      const z = kopie(alt);
+      schmiede(z, reg, w);
+      pruefeKrise(z, reg);
+      oeffneToepfe(z, reg);
+      return z;
+    }
     case 'ausgleich': {
       // Auch abends, denn die Länderkammer kann noch in derselben Nacht entscheiden
       if (!['planen', 'abend'].includes(alt.phase) || alt.jahr.bund !== 'regierung') falsch('Das geht nur morgens oder abends im Regierungsteam');
@@ -599,13 +630,13 @@ export function ausgang(z: JZ): AusgangId {
   if (j.wahl) return 'neuwahl';
   if (j.wahltag) return 'wahlkampf';
   if (j.weichen.haushalt2012 === 'vorlaeufig') return 'vorlaeufig';
-  if (k === 'schwarz_rot') return 'schwarz_rot';
+  if (k === 'schwarz_rot' || k === 'schwarz_gruen') return k;
   if (k === 'rot_gruen_gelb') return 'rot_gruen_gelb';
   if (k !== 'schwarz_gelb') return 'minderheit';
   return j.bund === 'opposition' ? 'opposition' : 'schwarz_gelb';
 }
 const TITEL: Record<AusgangId, string> = {
-  schwarz_gelb: 'Dein 2012 neben dem echten', schwarz_rot: 'Wer hat was bekommen?', minderheit: 'Gerettete und geplatzte Gesetze', rot_gruen_gelb: 'Was hast du anders gemacht als die anderen?',
+  schwarz_gelb: 'Dein 2012 neben dem echten', schwarz_rot: 'Wer hat was bekommen?', schwarz_gruen: 'Ein Bündnis, das es nicht gab', minderheit: 'Gerettete und geplatzte Gesetze', rot_gruen_gelb: 'Was hast du anders gemacht als die anderen?',
   neuwahl: 'Wahlabend', wahlkampf: 'Ausblick auf den Wahltag 2012', vorlaeufig: 'Wer bekommt ab Januar Geld?', opposition: 'Was hat die Regierung von dir übernommen?',
 };
 /** Alles für das letzte Bild. Jede Liste ist immer da, der Ausgang sagt, welche vorn steht. */

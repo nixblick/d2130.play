@@ -19,8 +19,8 @@
   import Ende from './Ende.svelte';
   import Handy from './Handy.svelte';
   import Akte from './Akte.svelte';
-  import Einstellungen from './Einstellungen.svelte';
-  import MenueEinfach from './MenueEinfach.svelte';
+  import Menue from './Menue.svelte';
+  import Mehrheit from './Mehrheit.svelte';
   import EndeEinfach from './EndeEinfach.svelte';
   import KasseEinfach from './KasseEinfach.svelte';
   import Rundgang from './Rundgang.svelte';
@@ -87,12 +87,12 @@
   const imAmt = $derived(th ? th.gebiet === lager.amt?.land : !!lager.amtHier || (!!lager.amt && lager.blick === 'tisch'));
   /** Einfach spielen: Oben steht nur, was gerade zählt. Familie und Koalition melden sich, wenn es eng wird */
   const einfach = $derived(lager.einfach);
-  const eng = $derived(!!jahr && (jahr.jahr.weichen.krise2011 !== 'ruhe' || !!lager.runde || (jahr.jahr.bund === 'regierung' && jahr.jahr.regiert.some((p) => lager.stand(p) < KRACH))));
-  let alleEinstellungen = $state(false), genau = $state(false);
+  const eng = $derived(!!jahr && (jahr.jahr.weichen.krise2011 !== 'ruhe' || !!jahr.jahr.wahltag || lager.wege.length > 0 || !!lager.runde || (jahr.jahr.bund === 'regierung' && jahr.jahr.regiert.some((p) => lager.stand(p) < KRACH))));
+  let genau = $state(false);
   $effect(() => { if (z.phase !== 'ende') genau = false; });
   const konto = $derived(jahr?.jahr.geld.toepfe.privat?.konto ?? 0);
   const landeskasse = $derived(jahr && lager.amt ? jahr.jahr.land[lager.amt.land].kasse : 0);
-  const verdeckt = $derived(lager.menue || lager.testzettel || !!lager.akte || !!lager.blatt || (!!lager.szene && !lager.unterwegs) || z.phase === 'ende' || (z.phase === 'planen' && lager.sendungAn));
+  const verdeckt = $derived(lager.menue || lager.testzettel || !!lager.akte || !!lager.blatt || (!!lager.szene && !lager.unterwegs) || z.phase === 'ende' || lager.verhandelt || (z.phase === 'planen' && lager.sendungAn));
   $effect(() => {
     lager.tisch?.halt(verdeckt && !lager.unterwegs);
     lager.zeit.pause = verdeckt;
@@ -133,14 +133,14 @@
     e.stopImmediatePropagation();
   } else if (e.key === 'Escape') rolleOffen = false;
 }} onpointerdown={(e) => rolleOffen && !rolleFeld?.contains(e.target as Node) && (rolleOffen = false)} />
-<header class={{ eng: neu }} bind:offsetHeight={kopf}>
+<header class={{ eng: neu, redet: neu && (z.phase === 'termin' || z.phase === 'privat') && !lager.schaut }} bind:offsetHeight={kopf}>
   {#if neu}<div class="karte uhr"><time>{uhr}</time><span><b>{d.wochentag}</b>{d.tag} 2011</span></div>
   {:else}<div class="karte"><span class="klein">{d.wochentag}, {uhr} Uhr</span><b>{d.tag} 2011</b></div>{/if}
   {#if jahr && kasse}
     {#if !einfach}<button class="karte geld" onclick={() => lager.oeffneGeld('privat')}><span class="klein">Dein Geld</span><b>{konto.toLocaleString('de-DE')} €</b></button>{/if}
     {#if lager.amt}<button class="karte kasse" onclick={() => lager.oeffneGeld()}><span class="klein">Landeskasse</span><b class={{ zuviel: landeskasse < 0 }}>{landeskasse ? mio(landeskasse, true) : 'wie geplant'}</b></button>
     {:else if !einfach || jahr.jahr.bund === 'regierung'}<button class="karte kasse" onclick={() => (lager.blatt = einfach ? 'einfach' : 'haushalt')}><span class="klein">{einfach ? 'Neue Schulden' : 'Haushalt: neue Schulden'} {kasse.schulden2012 === null ? '2011' : '2012'}</span>{#if jahr.jahr.haushalt === 'gescheitert'}<b class="zuviel">kein Haushalt</b>{:else}<b class={{ zuviel: kasse.ueberGrenze }}>{mrd(kasse.schulden2012 ?? kasse.schulden2011)}</b>{/if}</button>{/if}
-    {#if !einfach || eng}<button class={['karte', { krach: jahr.jahr.weichen.krise2011 !== 'ruhe' || (lager.runde && lager.vertagt) }]} onclick={() => (lager.blatt = 'koalition')}><span class="klein">{jahr.jahr.wahltag ? 'Wahlkampf' : jahr.jahr.weichen.krise2011 !== 'ruhe' ? 'Koalition: Krach' : lager.runde && lager.vertagt ? 'Koalition: wartet auf dich' : hatMehrheit(jahr.jahr) ? 'Koalition' : 'Ohne eigene Mehrheit'}</span><span class="halte">{#each jahr.jahr.regiert as p (p)}<Halt {p} klein />{/each}</span></button>{/if}
+    {#if !einfach || eng}<button class={['karte', { krach: jahr.jahr.weichen.krise2011 !== 'ruhe' || (lager.runde && lager.vertagt) }]} onclick={() => (einfach && lager.wege.length ? (lager.wegeVertagt = false) : (lager.blatt = 'koalition'))}><span class="klein">{jahr.jahr.wahltag ? 'Wahlkampf' : jahr.jahr.weichen.krise2011 !== 'ruhe' ? 'Koalition: Krach' : lager.runde && lager.vertagt ? 'Koalition: wartet auf dich' : hatMehrheit(jahr.jahr) ? 'Koalition' : 'Ohne eigene Mehrheit'}</span><span class="halte">{#each jahr.jahr.regiert as p (p)}<Halt {p} klein />{/each}</span></button>{/if}
   {:else if !einfach}<div class="karte"><span class="klein">Du bist in</span><b>{wo}</b></div>{/if}
   {#if !einfach}<div class="karte rolle" bind:this={rolleFeld}>
     <button onclick={() => (rolleOffen = !rolleOffen)} aria-expanded={rolleOffen} disabled={z.phase !== 'planen' || !lager.zeigt('rolle')} title={z.phase === 'planen' ? '' : 'Die Rolle wechselt man morgens'}><span class="klein">{imAmt ? `In ${LAND_NAME[lager.amt!.land]} bist du` : amtText ? 'Hier bist du' : z.phase === 'planen' && lager.zeigt('rolle') ? 'Rolle wechseln' : 'Heute bist du'}</span><b>{imAmt ? amtText : JAHR_ROLLE_NAME[rolleIn(z, th?.gebiet ?? lager.gebiet) as JahrRolle]}{#if lager.einstellungen.partei}<i class="punkt privat" style:background={PARTEI_FARBE[lager.einstellungen.partei]} title="Du fühlst dich nah: {lager.partei(lager.einstellungen.partei)}"></i>{/if}</b></button>
@@ -160,7 +160,8 @@
       </div>
     {/if}
   </div>{/if}
-  <button class="karte menue" onclick={() => (lager.menue = true)}>Menü</button>
+  <button class="karte menue" onclick={() => { lager.menueSeite = 'menue'; lager.menue = true; }}>Menü</button>
+  {#if !einfach}<button class="karte wieder" onclick={() => lager.setzeAnsicht('einfach')} title="Zeigt nur noch das Nötige. Zurück geht es im Menü.">Einfache Ansicht</button>{/if}
 {#if lager.zeigt('echt')}<div class="schalter karte" role="group" aria-label="Welche Welt zeigt die Karte?">
   <button class={{ an: !lager.zeigeEcht }} aria-pressed={!lager.zeigeEcht} onclick={() => lager.schalteEcht(false)}>Dein Versuch</button>
   <button class={{ an: lager.zeigeEcht }} aria-pressed={lager.zeigeEcht} disabled={lager.schaut} onclick={() => lager.schalteEcht(true)}>Wirklichkeit</button>
@@ -199,7 +200,7 @@
   {#if !neu && z.phase !== 'abend' && !lager.schaut}<Plan />{/if}
   {#if z.phase === 'termin' || z.phase === 'privat'}<Dialog />{/if}
   {#if (z.phase === 'planen' || z.phase === 'abend') && lager.zeigt('filter')}<Filter />{/if}
-  {#if z.phase === 'planen' && lager.sendungAn}<Sendung />{:else if z.phase === 'planen' && lager.chefsache && lager.angebot}<Anruf />{:else if z.phase === 'planen' && lager.morgen && lager.morgenblatt}<Morgen />{:else if lager.runde && !lager.vertagt}<Runde />{:else if lager.klingelt}<Anruf />{/if}
+  {#if z.phase === 'planen' && lager.sendungAn}<Sendung />{:else if z.phase === 'planen' && lager.chefsache && lager.angebot}<Anruf />{:else if lager.verhandelt}<Mehrheit />{:else if z.phase === 'planen' && lager.morgen && lager.morgenblatt}<Morgen />{:else if lager.runde && !lager.vertagt}<Runde />{:else if lager.klingelt}<Anruf />{/if}
 {/if}
 {#if z.phase !== 'ende'}
   {#if neu && !lager.zeit.sprung && !(lager.szene && !lager.unterwegs) && (!lager.schaut || lager.unterwegs)}<Tag />{/if}
@@ -210,14 +211,17 @@
 {#if lager.blatt === 'einfach'}<KasseEinfach />{:else if lager.blatt}<Haushalt />{/if}
 {#if lager.akte}<Akte />{/if}
 {#if lager.rundgang !== null && z.phase === 'planen' && !lager.unterwegs && !lager.szene && !lager.davor}<Rundgang />{/if}
-{#if lager.menue && einfach && !alleEinstellungen}<MenueEinfach zu={() => (lager.menue = false)} mehr={() => (alleEinstellungen = true)} />
-{:else if lager.menue}<Einstellungen zu={() => (lager.menue = alleEinstellungen = false)} />{/if}
+{#if lager.menue}<Menue zu={() => (lager.menue = false)} />
+{:else if lager.neuAlles && !lager.davor && !lager.unterwegs}<div class="umgeschaltet karte" role="status"><span><b>Jetzt siehst du alles.</b> Zurück geht es immer oben mit „Einfache Ansicht“.</span><button class="knopf" onclick={() => lager.setzeAnsicht('einfach')}>Zurück zu einfach</button><button class="knopf hell" onclick={() => (lager.neuAlles = false)}>So lassen</button></div>{/if}
 {#if lager.testzettel}<Testzettel />{/if}
 
 <style>
   /* Wird es eng, rutschen Akku und Beliebtheit in die zweite Zeile. */
   header { position: fixed; left: 1rem; right: 18.4rem; top: 0.9rem; display: flex; flex-wrap: wrap; gap: 0.6rem; z-index: 5; pointer-events: none; }
   header > * { padding: 0.45rem 0.85rem; pointer-events: auto; }
+  /* Im Gespräch ist der Rest gesperrt, ins Menü kommt man immer */
+  .redet { z-index: 7; }
+  .redet > :not(.menue) { pointer-events: none; }
   .uhr { display: flex; align-items: center; gap: 0.75rem; }
   .uhr time { font-size: 2.45rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 5.6rem; }
   .uhr span { font-size: 0.95rem; line-height: 1.2; min-width: 6.6rem; }
@@ -230,14 +234,19 @@
   .zuviel { color: var(--rot); }
   button.karte:hover { background: #fff; }
   .rolle { position: relative; }
-  .punkt { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-left: 0.45rem; }
+  /* Braucht keinen Platz: Sonst bricht die Leiste um, und das Bildschirmfoto verrät, ob es eine Partei gibt */
+  .punkt { position: absolute; right: 0.35rem; top: 0.35rem; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
   .wahl { position: absolute; left: 0; top: calc(100% + 0.4rem); display: grid; min-width: 15rem; max-height: calc(100vh - 9rem); overflow: auto; scrollbar-width: thin; padding: 0.3rem; z-index: 30; }
   .wahl button { padding: 0.55rem 0.7rem; font-weight: 600; border-radius: 2px; }
   .wahl small { display: block; font-weight: 500; font-size: 0.85rem; opacity: 0.8; }
   .wahl p { border-top: 2px solid var(--holz); margin-top: 0.3rem; padding: 0.45rem 0.7rem 0.1rem; }
   .wahl button:hover { background: var(--holz); }
   .wahl .an, .schalter .an { background: var(--tinte) !important; color: #fff; }
-  .menue { font-weight: 600; }
+  .menue, .wieder { font-weight: 600; }
+  .wieder { width: min-content; line-height: 1.15; }
+  .umgeschaltet { position: fixed; left: 50%; top: 38%; translate: -50% 0; z-index: 32; display: flex; align-items: center; gap: 0.7rem; width: max-content; max-width: calc(100vw - 2rem); padding: 0.9rem 1.1rem; box-shadow: 0 6px 30px #0007; }
+  .umgeschaltet span { max-width: 22rem; line-height: 1.35; }
+  .umgeschaltet .knopf { flex: none; }
   .du { margin-left: auto; align-self: flex-start; display: flex; gap: 1rem; padding: 0.45rem 0.85rem 0.55rem; }
   .du div { display: grid; grid-template-columns: 1fr auto; gap: 0 0.7rem; font-size: 0.9rem; min-width: 5.6rem; }
   .du b { font-size: 1rem; }

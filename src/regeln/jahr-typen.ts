@@ -76,6 +76,22 @@ export interface Land {
 /** Volksabstimmung über den Bahnhof, nur Baden-Württemberg. Zehntelpunkte */
 export interface VolkStand { ja: number; beteiligung: number; quorum: number; termin: 'ansetzen' | 'absagen' | null; ergebnis: Volksabstimmung | null }
 
+// ---------- Hinter den Kulissen ----------
+/** In welcher Lage du gerade bist, davon hängt ab, wer sich meldet */
+export type HinterKreis = 'regierung' | 'opposition' | 'land' | 'frei';
+export type HinterLage = 'ruhe' | 'krach' | 'minderheit' | 'wahlkampf' | 'neu';
+export interface HinterWirkung {
+  /** Draht zu einer Partei, 0 bis 5. Er verblasst nicht */
+  netz?: Partial<Record<PartnerId, number>>;
+  partner?: Partial<Record<PartnerId, number>>; gruppen?: Zahlen; bund?: Partial<Record<Partei, number>>; level?: Partial<Record<LevelId, number>>;
+  akku?: number; nah?: number; beliebt?: number; ton?: number; rueckhalt?: number;
+}
+export interface Hintergespraech {
+  id: string; fuer: HinterKreis[]; von?: string; bis?: string; partei: PartnerId | null; wie: 'Anruf' | 'Kaffee' | 'Flur' | 'Nachricht' | 'Zufall'; wo: string; wer: string; satz: string;
+  wenn?: { lage?: HinterLage[]; regiert?: PartnerId; draussen?: PartnerId; /** du hast diesen Posten ganz oder teilweise gestrichen */ gestrichen?: string; /** du hast schon einen Draht dorthin */ draht?: PartnerId };
+  antworten: { id: string; t: string; f: string; w: HinterWirkung }[];
+}
+
 // ---------- Geld lenken ----------
 export type EtatEbene = 'bund' | LandId;
 export interface EtatWirkung extends Partial<Record<LevelId, number>> { partner?: Partial<Record<PartnerId, number>>; gruppen?: Zahlen; beliebt?: number; rueckhalt?: number }
@@ -235,8 +251,14 @@ export interface Jahr {
   volk: VolkStand;
   /** Das Spiel begann erst nach der Wahl in diesem Land, mit dem echten Ergebnis */
   direkt: LandId | null;
+  denkpause: boolean;
   geld: GeldStand;
   /** der Scherz mit der Kaffeekasse. muenzen in Tausendsteln */
+  /** dein Draht zu den Parteien, 0 bis 5 */
+  netz: Partial<Record<PartnerId, number>>;
+  /** wer sich in den übersprungenen Wochen gemeldet hat und noch auf eine Antwort wartet, und was du schon gehört hast */
+  hinter: { id: string; tag: string; von: string }[]; gehoert: string[];
+  treffenTag: string | null;
   bitcoin: { ebene: EtatEbene; tag: string; euro: number; muenzen: number; verkauft: { tag: string; euro: number } | null } | null;
   /** so viele Vorlagen hast du an diesem Tag schon beschlossen */
   vorlagen: { tag: string; n: number };
@@ -262,6 +284,12 @@ export type JahrAktion =
   | { a: 'wunsch'; partner: PartnerId; antwort: WunschAntwort }
   /** ohne eigene Mehrheit: einer anderen Partei einen Wunsch erfüllen, einmal am Tag */
   | { a: 'angebot'; an: PartnerId }
+  /** Gespräch in den Wochen dazwischen. Wer nicht antwortet, hat es überhört */
+  | { a: 'hinter'; id: string; wahl: string }
+  /** vertraulich mit einer Partei reden, einmal am Tag */
+  | { a: 'treffen'; an: PartnerId }
+  /** neue Mehrheit im selben Bundestag, auch noch kurz nach einer verlorenen Vertrauensfrage */
+  | { a: 'mehrheit'; mit: 'schwarz_gelb' | 'schwarz_rot' | 'schwarz_gruen' }
   /** den Ländern die Hälfte ihres Ausfalls ersetzen */
   | { a: 'ausgleich'; posten: string }
   /** Regler im Haushalt: Posten → Prozent gegenüber echt. In der Opposition und als Beratung ist es ein Antrag */
@@ -278,6 +306,6 @@ export type JahrAktion =
   | { a: 'gib'; topf: TopfId; ziel: string; betrag: number; kampagne?: { posten: string; um: 1 | -1 } };
 
 /** Der Spielstand des Jahres. Eine Partei steht nie darin. */
-export interface JahrProtokoll { fassung: string; fragen?: string; rolle: JahrRolle; tempo: Tempo; /** Beginn gleich nach der Wahl in diesem Land, mit dem echten Ergebnis */ start?: LandId; aktionen: JahrAktion[] }
-export type AusgangId = 'schwarz_gelb' | 'schwarz_rot' | 'minderheit' | 'rot_gruen_gelb' | 'neuwahl' | 'wahlkampf' | 'vorlaeufig' | 'opposition';
+export interface JahrProtokoll { fassung: string; fragen?: string; rolle: JahrRolle; tempo: Tempo; /** Beginn gleich nach der Wahl in diesem Land, mit dem echten Ergebnis */ start?: LandId; /** Hält nach einer verlorenen Vertrauensfrage an, damit man die Neuwahl noch abwenden kann. Stände vor dem 30.12.2026 haben das nicht und springen weiter wie damals */ denkpause?: boolean; aktionen: JahrAktion[] }
+export type AusgangId = 'schwarz_gelb' | 'schwarz_rot' | 'schwarz_gruen' | 'minderheit' | 'rot_gruen_gelb' | 'neuwahl' | 'wahlkampf' | 'vorlaeufig' | 'opposition';
 export type { Gebiet };

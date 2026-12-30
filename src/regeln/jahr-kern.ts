@@ -33,7 +33,9 @@ export const helfer = (z: JZ, reg: JahrRegister) => reg.partner.map((p) => p.id)
 export function bezahle(z: JZ, partei: PartnerId[]) {
   for (const p of partei) z.jahr.verbraucht[p] = (z.jahr.verbraucht[p] ?? 0) + 1;
 }
-export const hatMehrheit = (j: Jahr) => !['minderheit', 'geschaeftsfuehrend'].includes(j.weichen.koalition2011!);
+/** {schwarz} und {gruen} hatten in diesem Bundestag zusammen keine Mehrheit. Sie können regieren, brauchen aber bei jeder Abstimmung andere */
+export const hatMehrheit = (j: Jahr) => istKoalition(j) && (j.weichen.koalition2011 !== 'schwarz_gruen' || !!j.wahl);
+const istKoalition = (j: Jahr) => !['minderheit', 'geschaeftsfuehrend'].includes(j.weichen.koalition2011!);
 export { erfuellteWuensche };
 
 /** Zusätzliche Neinstimmen aus den eigenen Reihen, nie unter 0. Auf dem echten Kurs 0. */
@@ -225,8 +227,8 @@ export function ueberschreite(z: JZ, reg: JahrRegister, p: PartnerId, was: strin
     melde(z, { art: 'krach', partner: p, text: `Rote Linie von ${partnerName(reg, p)}: ${was}` });
   }
 }
-/** Solange neu gewählt wird oder keine Mehrheit da ist, gibt es keinen Koalitionskrach mehr. */
-const ruht = (j: Jahr) => !!j.wahltag || !hatMehrheit(j);
+/** Solange neu gewählt wird oder keine Koalition da ist, gibt es keinen Koalitionskrach mehr. */
+const ruht = (j: Jahr) => !!j.wahltag || !istKoalition(j);
 
 export function pruefeKrise(z: JZ, reg: JahrRegister, nacht = false) {
   const j = z.jahr;
@@ -261,10 +263,13 @@ export function pruefeKrise(z: JZ, reg: JahrRegister, nacht = false) {
 }
 
 /** Der nächste Wunsch, den eine Partei noch hat. Was schon beschlossen ist, wünscht niemand mehr. */
-export function naechsterWunsch(z: JZ, reg: JahrRegister, p: PartnerId): number | null {
+export const naechsterWunsch = (z: JZ, reg: JahrRegister, p: PartnerId): number | null => {
+  const nr = offeneWuensche(z, p)[0];
+  return nr === undefined || !reg.partner.find((x) => x.id === p)!.will[nr] ? null : nr;
+};
+export function offeneWuensche(z: JZ, p: PartnerId): number[] {
   const da = z.jahr.erfuellt[p] ?? [];
-  const nr = WUENSCHE[p].findIndex((w, i) => !da.includes(i) && !(w.steuer ?? []).some((s) => aktiv(z.jahr, s.id)?.stufe === s.stufe) && !(w.subvention ?? []).some((s) => aktiv(z.jahr, s.id)?.hebel === s.hebel || stecktSchon(z.jahr, s.id)));
-  return nr < 0 || !reg.partner.find((x) => x.id === p)!.will[nr] ? null : nr;
+  return WUENSCHE[p].flatMap((w, i) => (!da.includes(i) && !(w.steuer ?? []).some((s) => aktiv(z.jahr, s.id)?.stufe === s.stufe) && !(w.subvention ?? []).some((s) => aktiv(z.jahr, s.id)?.hebel === s.hebel || stecktSchon(z.jahr, s.id)) ? [i] : []));
 }
 function beruf(z: JZ, reg: JahrRegister) {
   const j = z.jahr;

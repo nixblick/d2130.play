@@ -1,6 +1,11 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- **Hinter den Kulissen:** Wochen vergehen nicht mehr stumm. Dazwischen melden sich Leute aus anderen Parteien, Presse und Nachbarschaft, rund 85 Gespräche mit je zwei bis drei Antworten. Jede bewegt etwas: deinen Draht zu einer Partei, den Rückhalt in der Koalition, die Level oder den Akku
+- **Neue Mehrheiten ohne Neuwahl:** Zerbricht die Koalition, fragt das Spiel „Wer regiert jetzt?“ und zeigt, wer mit wem könnte, mit Sitzen und Preis. Schwarz-Grün ist zum ersten Mal möglich, mit echten Sitzen fehlen dabei ein paar Stimmen zur Mehrheit. Auch nach verlorener Vertrauensfrage bleiben 21 Tage, die Neuwahl abzuwenden. Aus der Opposition kommt man so ins Kabinett
+- **Dein Netzwerk:** Unter „Koalition“ steht dein Draht zu jeder Partei, Treffen unter vier Augen bauen ihn aus
+- **Ein richtiges Menü:** Spiel speichern, Spiel laden, Einstellungen, auch auf der Startseite und mitten in einer Frage. „Das Spiel davor“ hebt auf, was ein neues Spiel ablöst
+- **Umschalten in beide Richtungen:** Schalter „Einfach | Alles“ im Menü, in der vollen Ansicht immer ein Knopf „Einfache Ansicht“
 - **Einfach anfangen:** Die erste Seite hat einen großen Knopf. Drei kurze Karten erklären, worum es geht und fragen, was man spielen will: ein ganz normaler Mensch, die Regierung in Berlin oder ein Bundesland
 - **Rundgang:** Ein Lichtkegel zeigt am ersten Morgen, was wo liegt, je ein bis zwei Sätze und „Weiter“. Im Menü lässt er sich wiederholen
 - **Einfache Ansicht:** Der Tag ist mit drei Fragen geplant, es gibt höchstens drei Antworten auf einmal, drei Regler fürs Geld und ein Schlussbild auf einen Blick, das zwischen „etwas“ und „deutlich besser“ unterscheidet. Alles andere liegt einen Klick weiter. Die Regeln bleiben gleich, im Menü wechselt man jederzeit

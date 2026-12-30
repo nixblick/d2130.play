@@ -3,6 +3,7 @@ import type { JahrRegister } from '../regeln/jahr-typen';
 import type { Inhalte } from '../regeln/typen';
 import { alleFragen, fragen, fragenVersion, jahrThemen, register, themen } from './fragen';
 import { buspost } from './buspost';
+import { hinterzimmer } from './hinterzimmer';
 import { beitraege, ereignisse, nachrichten, privat, quellen } from './rest';
 
 export const inhalte: Inhalte = {
@@ -24,6 +25,7 @@ export const inhalteJahr: Inhalte = {
   // Im Jahr ist der Testmonat nicht der Anfang, und vielleicht hat man schon ein Amt
   ereignisse: ereignisse.map((e) => (e.id === 'start' ? { ...e, titel: 'Zwei Wahlen in vier Wochen', text: 'Am 20. März wählt Sachsen-Anhalt, am 27. März Baden-Württemberg. Bis dahin liegen neben Berlin auch Fragen aus beiden Ländern bereit.' } : e)),
   jahr: registerJahr as unknown as JahrRegister,
+  hinter: hinterzimmer,
   quellen: [
     ...inhalte.quellen,
     // Regierungswechsel nach dem Testmonat, src/inhalte/laender.ts

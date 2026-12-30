@@ -1,5 +1,5 @@
 import type { Frage, Presse } from '../fragen/logik.js';
-import type { Jahr, JahrRegister, JahrWirkung, LandWirkung } from './jahr-typen';
+import type { Hintergespraech, Jahr, JahrRegister, JahrWirkung, LandWirkung } from './jahr-typen';
 /** Der Vertrag zwischen Regeln, Inhalten und Ansicht. Alle Zahlen sind ganze Zahlen (Zehntel oder Prozent). */
 export type Rolle = 'mensch' | 'gewerkschaft' | 'umwelt';
 /** Nach der Wahl in Sachsen-Anhalt bietet dir jemand ein Amt an. Es gilt nur dort, sonst bleibst du in deiner Rolle. */
@@ -190,6 +190,8 @@ export interface Inhalte {
   quellen: Quelle[];
   /** Register des Spieljahrs, fehlt im Testmonat */
   jahr?: JahrRegister;
+  /** Gespräche in den Wochen dazwischen, nur im Spieljahr */
+  hinter?: Hintergespraech[];
 }
 
 export type Aktion =

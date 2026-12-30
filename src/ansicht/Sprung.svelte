@@ -7,6 +7,7 @@
   import type { Meldung } from '../regeln/jahr-typen';
   import Quellen from './Quellen.svelte';
   import Wochen from './Wochen.svelte';
+  import Draht from './Draht.svelte';
   /** Nach dem Raffer: was in den Wochen geschah und wo das Land jetzt steht */
   let { zu }: { zu: () => void } = $props();
   const z = $derived(lager.jahr!), s = $derived(z.jahr.sprung!);
@@ -15,6 +16,8 @@
   const vorher = $derived(letzteUmfrage(lager.reg, s.von));
   const DEIN: Meldung['art'][] = ['gestrichen', 'demo', 'klage', 'druck', 'zusage', 'bremse', 'drohung'];
   const dein = $derived(z.jahr.meldungen.filter((m) => DEIN.includes(m.art)).slice(0, 5));
+  /** Wer dich inzwischen kennt. Das zählt, wenn eine neue Mehrheit gesucht wird */
+  const netz = $derived(lager.reg.partner.filter((p) => !p.id.startsWith('schwarz') && (z.jahr.netz[p.id] ?? 0) > 0));
   const still = $derived(istStill(s.bis));
 </script>
 
@@ -40,6 +43,7 @@
     <p class="klein">Umfrage: <Quellen ids={[lager.reg.sonntagsfrage.quelle]} />, dazu dein Einfluss. Rechts der Unterschied zu vorher.</p>
   </section>{/if}
 </div>
+{#if !still && z.jahr.bund && netz.length}<p class="netz"><b>Dein Netzwerk:</b>{#each netz as p (p.id)}<span>{lager.text(p.name)} <Draht p={p.id} /></span>{/each}</p>{/if}
 <button class="knopf" onclick={zu}>{still ? 'Weiter' : z.phase === 'ende' ? 'Zum Jahresende' : `Weiter am ${datum(s.bis).tag}`}</button>
 
 <style>
@@ -51,5 +55,7 @@
   .u i { width: 0.7rem; height: 0.7rem; border-radius: 50%; }
   .u b, .u em { text-align: right; font-style: normal; }
   .mein { background: #f7e36a; box-shadow: 0 0 0 0.15rem #f7e36a; }
+  .netz { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; border-top: 2px solid var(--holz); padding-top: 0.6rem; margin-top: 0.7rem; }
+  .netz span { white-space: nowrap; }
   .knopf { margin-top: 1rem; }
 </style>

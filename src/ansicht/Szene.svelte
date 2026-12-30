@@ -4,6 +4,7 @@
   import Macht from './Macht.svelte';
   import Bundeswahl from './Bundeswahl.svelte';
   import Sprung from './Sprung.svelte';
+  import Hinterzimmer from './Hinterzimmer.svelte';
   import { falle } from './falle';
   import { datum, LAND_NAME, LAND_STADT } from './namen';
   import { LAND_RAUS } from '../regeln/land';
@@ -12,13 +13,14 @@
   /** Große Augenblicke des Spieljahrs, einer nach dem anderen */
   const s = $derived(lager.szene!);
   const zu = () => lager.naechsteSzene();
-  const NAME = { abstimmung: 'Abstimmung im Bundestag', macht: 'Die Regierung', wahl: 'Wahlabend', sprung: 'Die Zeit dazwischen', volk: 'Volksabstimmung', raus: 'Dein Amt ist weg' };
+  const NAME = { abstimmung: 'Abstimmung im Bundestag', macht: 'Die Regierung', wahl: 'Wahlabend', sprung: 'Die Zeit dazwischen', volk: 'Volksabstimmung', raus: 'Dein Amt ist weg', hinter: 'Hinter den Kulissen' };
 </script>
 
 <div class={['schleier', { still: istStill(s.tag) }]}>
   {#key s}
     <div class="blatt" role="dialog" aria-label={NAME[s.art]} data-szene={s.art} {@attach falle}>
-      {#if s.art === 'abstimmung'}<Abstimmung a={s.a} {zu} />
+      {#if s.art === 'hinter'}<Hinterzimmer id={s.id} tag={s.tag} von={s.von} bis={s.bis} {zu} />
+      {:else if s.art === 'abstimmung'}<Abstimmung a={s.a} {zu} />
       {:else if s.art === 'macht'}<Macht m={s.m} {zu} />
       {:else if s.art === 'wahl'}
         <p class="klein">Sonntag, {datum(s.tag).tag} 2011, 18 Uhr</p><h2>Deutschland hat neu gewählt</h2>

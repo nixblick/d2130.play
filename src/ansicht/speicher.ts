@@ -9,6 +9,8 @@ export interface Handystand { gelesen: string[]; weg: string[] }
 export interface Stand extends Partial<Handystand> { platz: string; zeit: number; tag: string; protokoll: Protokoll | JahrProtokoll }
 /** Beide Spiele sichern von selbst auf eigene Plätze, keins überschreibt das andere */
 export const VON_SELBST = { testmonat: 'auto', jahr: 'jahr-auto' } as const;
+/** Ein Platz für das Spiel, das ein neues oder geladenes ablöst */
+export const DAVOR = 'davor';
 export const istJahrProtokoll = (p: Protokoll | JahrProtokoll) => String(p?.fassung).startsWith('jahr');
 /** Die Fassung sagt, zu welchem Spiel ein Stand gehört. Wirft, wenn er sich nicht nachspielen lässt */
 export function liesStand(text: string): Protokoll | JahrProtokoll {

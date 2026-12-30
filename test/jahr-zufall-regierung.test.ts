@@ -27,7 +27,7 @@ describe('200 Zufallsspiele im Regierungsteam', () => {
       const ids = z.jahr.vorhaben.filter(zaehlt).map((v) => v.id);
       expect(new Set(ids).size).toBe(ids.length);
       if (s % 5 === 0) expect(neu()).toEqual(z);
-      expect(Object.keys(p).sort()).toEqual(['aktionen', 'fassung', 'fragen', 'rolle', 'tempo']);
+      expect(Object.keys(p).sort()).toEqual(['aktionen', 'denkpause', 'fassung', 'fragen', 'rolle', 'tempo']);
     }
     console.log('Bruch', bruch, 'von 200', aus);
     expect([...hebel].sort()).toEqual(['ausbauen', 'auslaufen', 'bedingung', 'kuerzen', 'neu']);
