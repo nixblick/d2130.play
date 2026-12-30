@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { lager } from './lager.svelte';
   import { datum, PARTEI_FARBE } from './namen';
-  import { gemischt, alsNachricht, GEBIETE, gespraech, gesperrtAlsNachricht, handyRest, HANDY_STUECK, istStill, LEVEL_START, nachholbar, pfeile, sichtbar, tagesBeitraege, verschiebung } from '../regeln/spiel';
+  import { gemischt, alsNachricht, erledigtFrage, HANDY_AKKU, GEBIETE, gespraech, gesperrtAlsNachricht, handyRest, HANDY_STUECK, istStill, LEVEL_START, nachholbar, pfeile, sichtbar, tagesBeitraege, verschiebung } from '../regeln/spiel';
   import { ECHT_BW, ECHT_ST, PARTEIEN, verschiebe } from '../regeln/wahl';
   import { handypost } from './handypost';
   import { probe } from './vorschau';
@@ -105,7 +105,9 @@
     schirm.addEventListener('click', klick);
     return () => schirm.removeEventListener('click', klick);
   }
-  const antworte = (n: Nachricht, i: number) => lager.tue({ a: 'handy', id: n.id, wahl: i });
+  const antworte = (n: Nachricht, i: number) => lager.tue({ a: 'handy', id: n.id, wahl: i, ...(erledigtFrage(z, inhalte, n, i) && { fertig: true as const }) });
+  /** Liegt die Frage zu dieser Nachricht links, sagt jeder Knopf vorher, was aus ihr wird */
+  const danach = (n: Nachricht, i: number) => (erledigtFrage(z, inhalte, n, i) ? `Erledigt die Frage links. Akku −${HANDY_AKKU}` : n.antworten![i]!.hin && lager.wartet(n.frage!) ? 'Dafür musst du hin: Die Frage liegt links' : '');
   const rest = $derived(handyRest(z));
   const liegt = $derived(nachholbar(z, inhalte));
   const beitraege = $derived(tagesBeitraege(z, inhalte));
@@ -188,7 +190,7 @@
             {:else}
               <div id="m-{n.id}" class="n voll">
                 {@render meldung(n, false)}
-                <div class="wahl">{#each n.antworten! as a, i (a.t)}<button onclick={() => antworte(n, i)}>{lager.text(a.t)}</button>{/each}</div>
+                <div class="wahl">{#each n.antworten! as a, i (a.t)}<button onclick={() => antworte(n, i)}>{lager.text(a.t)}{#if danach(n, i)}<small>{danach(n, i)}</small>{/if}</button>{/each}</div>
               </div>
             {/if}
           {:else}{#if app !== 'nachrichten' || !(anrufe.length + Object.keys(lager.gesprochen).length)}<p class="hinweis">{alt.length ? 'Alles gelesen.' : 'Noch nichts da. Das bleibt nicht so.'}</p>{/if}{/each}
@@ -196,15 +198,16 @@
             <h3 class="liegt">Liegen geblieben, noch {rest} Min am Handy</h3>
             {#if rest >= HANDY_STUECK}
               {#if !z.amHandy}<p class="hinweis"><b>Ab der ersten Antwort ist der Bonus fürs Ausschalten weg:</b> Akku +10, Familie und Freunde +6.</p>{/if}
-              <p class="hinweis">Je Antwort 30 Min Feierabend. Wirkt ein Drittel so stark wie ein Besuch und hält jede Frist ein.</p>
+              <p class="hinweis">Je Antwort 30 Min Feierabend. Wirkt ein Drittel so stark wie ein Besuch, dafür ist die Frage erledigt und liegt morgen nicht mehr da.</p>
               {#each liegt as t (t.id)}
                 <div class="n voll">
                   <button class="faden" aria-expanded={faden === t.id} onclick={() => (faden = faden === t.id ? null : t.id)}><b>{lager.text(t.titel)}</b><span>{lager.text(t.figur)}{t.frist ? ', mit Frist' : ''}</span></button>
                   {#if faden === t.id}
+                    {#if t.worum}<p class="worum">{lager.text(t.worum)}</p>{/if}
                     <p>{lager.text(gespraech(z, inhalte, t.id).satz)}</p>
                     <div class="wahl">{#each gemischt(t.id, sichtbar(z, t)) as a (a.id)}
                       {const zu = $derived(lager.jahr ? gesperrtAlsNachrichtJahr(z, a, inhalte) : gesperrtAlsNachricht(z, a))}{const w = $derived(alsNachricht(z, a.w, t.farbe, t.id))}
-                      <button disabled={!!zu} onclick={() => lager.tue({ a: 'nachholen', id: t.id, wahl: a.id })}>{lager.text(a.t)}{#if zu}<small>{lager.text(zu)}</small>{:else}<Wirkung {...lager.baustein('danach') ? nurDu(verschiebung(z, w)) : { ...pfeile(w), mehr: verschiebung(z, w) }} />{/if}</button>
+                      <button disabled={!!zu} onclick={() => lager.tue({ a: 'nachholen', id: t.id, wahl: a.id, fertig: true })}>{lager.text(a.t)}{#if zu}<small>{lager.text(zu)}</small>{:else}<Wirkung {...lager.baustein('danach') ? nurDu(verschiebung(z, w)) : { ...pfeile(w), mehr: verschiebung(z, w) }} />{/if}</button>
                     {/each}</div>
                   {/if}
                 </div>
@@ -281,6 +284,7 @@
   .ich { background: #cfe9d7; border-radius: 0.7rem 0.7rem 0 0.7rem; padding: 0.25rem 0.6rem; margin: 0.4rem 0 0.4rem 2rem; }
   .alt { margin-top: 0.5rem; }
   .alt summary { cursor: pointer; font-size: 0.9rem; margin-bottom: 0.45rem; }
+  .worum { background: #e6eef6; border-radius: 0.4rem; padding: 0.3rem 0.5rem; margin: 0.3rem 0; }
   .liegt { font-size: 1rem; margin: 0.3rem 0 0.4rem; }
   .wahl small { display: block; font-weight: 500; }
   .wahl button:disabled { border-style: dashed; border-color: #aaa292; color: #6a6558; }

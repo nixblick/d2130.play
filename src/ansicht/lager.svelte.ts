@@ -8,12 +8,13 @@ import { standVon, type JZ } from '../regeln/jahr-kern';
 import type { JahrAktion, JahrProtokoll, JahrRolle, LandId, PartnerId, Platz, TopfId } from '../regeln/jahr-typen';
 import { amtVon, angebotLand, LAENDER as LANDTAGE, regierungIn } from '../regeln/land';
 import { meineToepfe } from '../regeln/toepfe';
-import type { Aktion, Amt, AtomAntwort, Gebiet, LevelId, Partei, Protokoll, Ressort, Rolle, Tempo, Zustand } from '../regeln/typen';
+import type { Aktion, Amt, AtomAntwort, Gebiet, LevelId, Partei, Protokoll, Ressort, Rolle, Tempo, Thema, Zustand } from '../regeln/typen';
 import type { Karte } from '../karte/art';
 import type { Blick, Stufe } from '../tisch/tisch';
 import { FARBE_HEX, NAMEN, PARTEI_FARBE, type NameId } from './namen';
 import { alleStaende, istJahrProtokoll, speichere, VON_SELBST, type Handystand, type Stand } from './speicher';
 import { handypost } from './handypost';
+import { busfrageOffen } from '../inhalte/buspost';
 import { gleichDran, szenenAus, type Szene } from './szenen';
 import { ton } from './ton';
 import { Zeit } from './zeit.svelte';
@@ -306,8 +307,8 @@ class Lager {
       }
     } else this.z = tue(vorher, a as Aktion, inhalte);
     this.protokoll = { ...this.protokoll, aktionen: [...this.protokoll.aktionen, a] } as Protokoll | JahrProtokoll;
-    // Was die neue Rolle nichts angeht, fällt aus dem Plan
-    if (['rolle', 'amt', 'platz'].includes(a.a)) this.plan = this.plan.filter((id) => tagesThemen(this.z!, this.inhalte).some((t) => t.id === id));
+    // Was die neue Rolle nichts angeht oder am Handy erledigt ist, fällt aus dem Plan
+    if (['rolle', 'amt', 'platz', 'handy'].includes(a.a)) this.plan = this.plan.filter((id) => tagesThemen(this.z!, this.inhalte).some((t) => t.id === id));
     if (this.z.tagNr > 2 && !this.einstellungen.kennt) {
       this.einstellungen.kennt = true;
       this.merkeEinstellungen();
@@ -460,10 +461,14 @@ class Lager {
     return this.blick === 'tisch' ? 'bund' : this.blick;
   }
   /** Ohne den Baustein „adenauerbus“ stehen auch seine Fragen nicht da */
-  private sieht = (t: { id: string }) => !/^a\d/.test(t.id) || this.baustein('adenauerbus');
+  private sieht = (t: Thema) => !this.schonGeschrieben(t) && (!/^a\d/.test(t.id) || (this.baustein('adenauerbus') && busfrageOffen(t.id, this.z!)));
+  /** Bis Fassung 8 lag links wieder, was abends am Handy schon beantwortet war. In alten Ständen steht das noch so */
+  private schonGeschrieben = (t: Thema) => t.wieder === undefined && this.z!.geschrieben[t.id] !== undefined;
   get themen() {
     return this.z ? tagesThemen(this.z, this.inhalte, this.gebiet).filter(this.sieht) : [];
   }
+  /** Liegt diese Frage gerade links, egal in welchem Gebiet? */
+  wartet = (id: string) => !!this.z && tagesThemen(this.z, this.inhalte).some((t) => t.id === id && this.sieht(t));
   get gebiete() {
     const alle = this.z ? tagesThemen(this.z, this.inhalte).filter(this.sieht) : [];
     return register.gebiete.map((g) => ({ id: g.id as Gebiet, name: g.name, hauptstadt: g.hauptstadt, zahl: alle.filter((t) => t.gebiet === g.id).length }));

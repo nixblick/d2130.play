@@ -11,7 +11,7 @@ import { landAnfang, landbild, landMonat, nimmAmt, pruefeLand, stelleLandweichen
 import { bitcoinMonat, tauscheBitcoin } from './bitcoin';
 import { fliegtAuf, geldAnfang, geldbild, geldRolle, gib, gibGrund, oeffneToepfe, verteile, verteileGrund, zahltag } from './toepfe';
 import { imSpiel, mehrheit, neuwahl, sitzeVon, sonntagsfrage, tagPlus, wahltagNach } from './jahr-wahl';
-import { ablaufend, anfang, bleibtLiegen, gesperrt, gesperrtAlsNachricht, grenze, istLandfrage, istStill, naechsterTag, rundeGanz, sichtbar, tagesThemen, thema, tue, TAGE, TON_START, WAHL_BW, WAHL_ST, wirklich, wochenstand } from './spiel';
+import { ablaufend, anfang, bleibtLiegen, gesperrt, gesperrtAlsNachricht, grenze, istLandfrage, istStill, naechsterTag, rundeGanz, sichtbar, lohnt, thema, tue, TAGE, TON_START, WAHL_BW, WAHL_ST, wirklich, wochenstand } from './spiel';
 import type { Antwort, Inhalte, Partei, Rolle, Tempo, Zustand } from './typen';
 import { kappe, keinDelta, waehleBw, waehleSt } from './wahl';
 
@@ -79,7 +79,7 @@ export const istJahr = (z: Zustand): z is JZ => !!z.jahr;
 /** Alle Tage nach heute, an denen gespielt werden könnte: aus dem Register oder ein Krisentag, zuletzt Silvester. */
 const kommendeTage = (z: JZ, inhalte: Inhalte) => [...[...new Set([...jahrTage(inhalte, z.tempo), ...z.jahr.krisentage])].filter((d) => d > z.tag && d < TAG.silvester && d !== WAHL_BW).sort(), TAG.silvester];
 /** Voraussichtlich der nächste Spieltag, für die Fristen auf den Zetteln. Welcher es wirklich wird, entscheidet weiterBis(). */
-export const naechsterSpieltag = (z: JZ, inhalte: Inhalte) => kommendeTage(z, inhalte).find((d) => d === TAG.silvester || tagesThemen({ ...z, tag: d }, inhalte).length)!;
+export const naechsterSpieltag = (z: JZ, inhalte: Inhalte) => kommendeTage(z, inhalte).find((d) => d === TAG.silvester || lohnt({ ...z, tag: d }, inhalte))!;
 /**
  * Geht zum nächsten Tag, an dem für dich etwas offen ist. Einen leeren Tag gibt es nicht, was an ihm geschah, läuft im Sprung.
  * Ob etwas offen ist, zeigt sich erst danach: In der Nacht kann ein Krach enden oder eine Regierung wechseln, und die Frage dazu fällt weg.
@@ -88,7 +88,7 @@ function weiterBis(z: JZ, inhalte: Inhalte, geh: (z: JZ, ziel: string) => void):
   for (const ziel of kommendeTage(z, inhalte)) {
     const y = kopie(z);
     geh(y, ziel);
-    if (y.phase !== 'planen' || tagesThemen(y, inhalte).length) return y;
+    if (y.phase !== 'planen' || lohnt(y, inhalte)) return y;
   }
   throw new Error('Nach Silvester geht es nicht weiter');
 }

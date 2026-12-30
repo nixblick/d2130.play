@@ -85,6 +85,7 @@
     </div>
     <div class="rechts" {@attach messe}>
       {#if z.runde}
+        {#if t.worum && !z.runde.zweite}<p class="worum"><b>Worum es geht</b> {lager.text(t.worum)}</p>{/if}
         <p class="satz">{lager.text(z.runde.satz)}</p>
         {#if z.presseHeute && z.runde.presse}<p class="ruf"><b>Die Reporterin:</b> {lager.text(z.runde.presse)}</p>{/if}
         {#if z.akku < AKKU_MATT}<p class="leer">Dein Akku ist fast leer. Alles, was du sagst, wirkt nur halb.</p>{/if}
@@ -159,6 +160,8 @@
   .art { color: #fff; font-weight: 600; font-size: 0.9rem; padding: 0.2rem 0.6rem; border-radius: 2px; }
   .rechts { padding: 1.6rem 1.8rem; }
   .satz { font-size: 1.5rem; font-weight: 600; line-height: 1.26; margin-bottom: 1rem; }
+  .worum { background: #e6eef6; border-radius: 3px; padding: 0.55rem 0.8rem; font-size: 1.08rem; line-height: 1.35; margin-bottom: 0.8rem; }
+  .worum b { display: block; font-size: 0.92rem; }
   .ruf { border-left: 5px solid var(--rot); padding: 0.15rem 0 0.15rem 0.75rem; font-size: 1.06rem; margin-bottom: 1.1rem; }
   .text { font-size: 1.2rem; line-height: 1.4; margin-bottom: 1.6rem; }
   .antwort { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.8rem; width: 100%; border: 2px solid var(--tinte); border-radius: 4px; background: #fff; padding: 0.6rem 0.9rem; margin-bottom: 0.55rem; }

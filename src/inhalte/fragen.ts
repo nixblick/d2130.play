@@ -46,10 +46,10 @@ function antwort(wo: string, a: FragenAntwort): Antwort {
 const runde = (wo: string, r: FragenRunde): Runde => ({ satz: r.satz, ...(r.zwischenruf && { presse: r.zwischenruf }), antworten: r.antworten.map((a) => antwort(wo, a)) });
 
 export function thema(f: Frage): Thema {
-  bekannt(f.id, f, 'id', 'titel', 'reife', 'thema', 'gebiet', 'ort', 'fuer', 'zeit', 'person', 'satz', 'zwischenruf', 'antworten', 'liegenlassen', 'hintergrund', 'presse', 'stille_tage', 'folgt_auf', 'nicht_nach', 'auch_ohne_dich', 'varianten');
-  bekannt(f.id, f.zeit, 'von', 'bis', 'stunden', 'art', 'frist', 'wieder');
+  bekannt(f.id, f, 'id', 'titel', 'reife', 'thema', 'gebiet', 'ort', 'fuer', 'zeit', 'person', 'worum', 'satz', 'zwischenruf', 'antworten', 'liegenlassen', 'hintergrund', 'presse', 'stille_tage', 'folgt_auf', 'nicht_nach', 'auch_ohne_dich', 'varianten');
+  bekannt(f.id, f.zeit, 'von', 'bis', 'laenger', 'stunden', 'art', 'frist', 'wieder');
   return {
-    id: f.id, farbe: f.thema as Farbe, titel: f.titel, ort: f.ort, gebiet: f.gebiet as Gebiet, std: f.zeit.stunden, von: f.zeit.von, bis: f.zeit.bis, art: f.zeit.art ?? 'wartet',
+    id: f.id, farbe: f.thema as Farbe, titel: f.titel, ort: f.ort, gebiet: f.gebiet as Gebiet, std: f.zeit.stunden, von: f.zeit.von, bis: f.zeit.bis, ...(f.zeit.laenger && { laenger: f.zeit.laenger }), ...(f.worum && { worum: f.worum }), art: f.zeit.art ?? 'wartet',
     fuer: f.fuer, ...(f.presse && { presse: f.presse }), ...(f.zwischenruf && { ruf: f.zwischenruf }), ...(f.hintergrund && { hintergrund: f.hintergrund }),
     figur: f.person.name, rolle: f.person.rolle, lage: f.person.lage, frist: !!f.zeit.frist, liegen: { t: f.liegenlassen.text, w: wirkung(f.id, f.liegenlassen.wirkung) }, ...(f.zeit.wieder && { wieder: f.zeit.wieder }), satz: f.satz, antworten: f.antworten.map((a) => antwort(f.id, a)),
   };

@@ -1,10 +1,10 @@
 {
-  "version": "0.11.0",
-  "commit": "57e56492e43bc20a28ecf4b57f8bd24fedf83b92",
+  "version": "0.12.0",
+  "commit": "98948084bd5c856068a6ee16adab3a24e19e2750",
   "summen": {
-    "fragen.json": "f37ae620b12292303dbb3e20f827bd55a360b21a018c9a17fd15ec26aa1e55de",
-    "jahr-2011.json": "88e199c2a83b139119600470e4bc58e5da1b98c82a5ac6ae39f830c140c0bb47",
+    "fragen.json": "2fb1dad6bbd4674c398995545fae29aeaa83987a4793baadd39c332a71595f0d",
+    "jahr-2011.json": "19aff13d364b5cad834973467f14c0612d511dab71b019dc7a8d975ee05f2fd9",
     "logik.js": "b47a79578deb50f9f8f69092852946b6d544c24f0545165dbd581dbb7f5804f7",
-    "logik.d.ts": "653106c432aaee6c2b8081f1b2ae3654fc5ccb825f6057ef6bfee68ea8db0ecd"
+    "logik.d.ts": "b82f583185faee44de14a07be2ae3c2be4b5a99cabb13f1057ab034a37bb37ee"
   }
 }

@@ -1,6 +1,11 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- **Worum es geht** (Tester, #6): Jedes Gespräch beginnt mit einem Satz in Alltagssprache, der sagt, was los ist und was du entscheidest
+- **Am Handy erledigt ist auch links erledigt** (Tester, #7): Wer dem Bus am Handy hilft, findet die Panne nicht noch einmal auf dem Tisch. Das kostet 3 Akku. Am Knopf steht, ob die Antwort die Frage erledigt oder ob du hinmusst. Auch Liegengebliebenes per Nachricht ist damit vom Tisch
+- **Mehr Aufgaben nach dem März** (Tester, #7): 17 Alltagsfragen bleiben bis in den Sommer oder Winter, auch in den Ländern
+- Angefangene Spiele laufen weiter, zehn alte Stände sind als Test dabei
+- Fragen 0.12.0 übernommen
 - **Der ganze Haushalt** für Bund, Baden-Württemberg und Sachsen-Anhalt: alle Einnahmen und Ausgaben, bis die Summe stimmt, nach Themen sortiert, dazu „Nur Subventionen“ und „Zahlt sich später aus“
 - **Steuern im Haushaltsblatt:** Länder drehen Grunderwerbsteuer (3,5 bis 6,5 Prozent), Wasserentgelt und Gebühren, der Bund alle Steuern. Was ein Land nicht bestimmt, fordert es im Bundesrat
 - **Kredit und Schulden abzahlen** auf einem Regler, mit Knopf für „Loch stopfen“ und „Alles Übrige abzahlen“

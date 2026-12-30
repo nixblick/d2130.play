@@ -18,8 +18,10 @@ export interface Antwort {
 }
 export interface Runde { satz: string; zwischenruf?: string; antworten: Antwort[] }
 export interface Frage extends Runde {
+  /** Worum es geht, in Alltagssprache. Entwürfe haben das noch nicht */
+  worum?: string;
   id: string; titel: string; reife: 'entwurf' | 'probe' | 'gut'; thema: string; gebiet: string; ort: string; fuer: string[]; presse?: Presse;
-  zeit: { von: string; bis: string; stunden: number; art?: 'wartet' | 'heute' | 'sonst'; frist?: true; wieder?: number };
+  zeit: { von: string; bis: string; laenger?: string; stunden: number; art?: 'wartet' | 'heute' | 'sonst'; frist?: true; wieder?: number };
   folgt_auf?: string[]; nicht_nach?: string[]; auch_ohne_dich?: true; stille_tage?: true;
   person: { name: string; rolle: string; lage: string };
   varianten?: { nach: string[]; lage?: string; satz?: string; zwischenruf?: string }[];

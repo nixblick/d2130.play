@@ -1,6 +1,6 @@
 import { antwortenFuer, stillSeit, gesperrt as grundGesperrt, kommt, presseGrund, worte, type Lage } from '../fragen/logik.js';
 import type {
-  Aktion, Amt, Antwort, Beitrag, Farbe, Folge, Gebiet, Inhalte, LevelId, Partei, Privat, Protokoll, Rolle, Runde, Tempo, Thema, Tonfall, Verschiebung, Wahlwerte, Wirkung, Wochenstand, Zustand,
+  Aktion, Amt, Antwort, Beitrag, Farbe, Folge, Gebiet, Inhalte, LevelId, Nachricht, Partei, Privat, Protokoll, Rolle, Runde, Tempo, Thema, Tonfall, Verschiebung, Wahlwerte, Wirkung, Wochenstand, Zustand,
 } from './typen';
 import { kopie } from './kopie';
 import { ECHT_BW, ECHT_ST, kappe, keinDelta, PARTEIEN, verschiebe, waehleBw, waehleSt } from './wahl';
@@ -121,8 +121,13 @@ function roh(inhalte: Inhalte, id: string) {
   return v.get(id)!;
 }
 
+/** Zeitlose Fragen bleiben im Spieljahr länger offen. Nach ihrer eigentlichen Zeit stellt man sie dem Menschen, nicht dem Amt */
+const alltag = (z: Zustand, t: { laenger?: string; bis?: string }) => !!z.jahr && !!t.laenger && z.tag > t.bis!;
+const wo = (z: Zustand, t: { laenger?: string; bis?: string; gebiet?: Gebiet }) => (alltag(z, t) ? undefined : t.gebiet);
+
 const offen = (z: Zustand, t: Thema, inhalte: Inhalte) => {
-  if (!kommt(inhalte.fragen, roh(inhalte, t.id), lage(z, inhalte, t.gebiet))) return false;
+  const f = roh(inhalte, t.id);
+  if (!kommt(inhalte.fragen, alltag(z, t) ? { ...f, zeit: { ...f.zeit, bis: t.laenger! } } : f, lage(z, inhalte, wo(z, t)))) return false;
   const zuletzt = z.gespielt[t.id];
   return zuletzt === undefined || (t.wieder !== undefined && z.tagNr - zuletzt >= t.wieder);
 };
@@ -131,18 +136,21 @@ const offen = (z: Zustand, t: Thema, inhalte: Inhalte) => {
 export const tagesThemen = (z: Zustand, inhalte: Inhalte, gebiet?: Gebiet): Thema[] =>
   inhalte.themen.filter((t) => (!gebiet || t.gebiet === gebiet) && offen(z, t, inhalte)).sort((a, b) => FARBEN.indexOf(a.farbe) - FARBEN.indexOf(b.farbe) || a.id.localeCompare(b.id));
 
+/** Lohnt dieser Tag einen Halt? Zeitlose Alltagsfragen allein halten den Kalender nicht an, sonst liefe das Jahr in älteren Ständen anders */
+export const lohnt = (z: Zustand, inhalte: Inhalte) => tagesThemen(z, inhalte).some((t) => !alltag(z, t));
+
 /** Die zwölf dringendsten. Nur sie werden schlechter, wenn man einen ganzen Tag nichts tut. */
 export function dringend(z: Zustand, inhalte: Inhalte): Thema[] {
   const rang = { heute: 0, sonst: 1, wartet: 2 };
   return tagesThemen(z, inhalte)
-    .sort((a, b) => Number(b.frist) - Number(a.frist) || Number(!!a.wieder) - Number(!!b.wieder) || rang[a.art] - rang[b.art] || a.bis.localeCompare(b.bis) || a.id.localeCompare(b.id))
+    .sort((a, b) => Number(b.frist) - Number(a.frist) || Number(alltag(z, a)) - Number(alltag(z, b)) || Number(!!a.wieder) - Number(!!b.wieder) || rang[a.art] - rang[b.art] || a.bis.localeCompare(b.bis) || a.id.localeCompare(b.id))
     .slice(0, 12);
 }
 
 /** Satz, Szene und Zwischenruf, passend zur Vorgeschichte. */
 export function gespraech(z: Zustand, inhalte: Inhalte, id: string) {
-  const t = thema(inhalte, id), w = worte(inhalte.fragen, roh(inhalte, id), lage(z, inhalte, t.gebiet));
-  return { satz: w.satz, lage: w.lage, gebiet: t.gebiet, ...(w.zwischenruf && { presse: w.zwischenruf }), antworten: t.antworten };
+  const t = thema(inhalte, id), w = worte(inhalte.fragen, roh(inhalte, id), lage(z, inhalte, wo(z, t)));
+  return { satz: w.satz, lage: w.lage, gebiet: wo(z, t), ...(w.zwischenruf && { presse: w.zwischenruf }), antworten: t.antworten };
 }
 /** Warum ein Gespräch mit dieser Presse-Wahl nicht stattfindet, sonst null. */
 export const terminGrund = (t: Thema, presse: boolean) =>
@@ -172,7 +180,7 @@ const erledigt = (z: Zustand, t: Thema) => {
 };
 /** Was vom Tisch übrig ist und sich abends noch per Nachricht erledigen lässt. */
 export const nachholbar = (z: Zustand, inhalte: Inhalte): Thema[] =>
-  z.phase === 'abend' ? z.tisch.map((id) => thema(inhalte, id)).filter((t) => !t.presse && t.fuer.includes(rolleIn(z, t.gebiet)) && !erledigt(z, t)) : [];
+  z.phase === 'abend' ? z.tisch.map((id) => thema(inhalte, id)).filter((t) => !t.presse && t.fuer.includes(rolleIn(z, wo(z, t))) && !erledigt(z, t)) : [];
 
 /** Warum eine Antwort nicht als Nachricht geht, sonst null. */
 export function gesperrtAlsNachricht(z: Zustand, a: Antwort): string | null {
@@ -190,7 +198,7 @@ export function gesperrt(z: Zustand, a: Antwort): string | null {
   if (a.beschluss && !a.echt && z.rueckhalt < RUECKHALT_KNAPP) return `Dafür fehlt dir der Rückhalt der Koalition: ${z.rueckhalt}, nötig sind ${RUECKHALT_KNAPP}`;
   return grundGesperrt(a, lage(z));
 }
-export const sichtbar = (z: Zustand, r: Runde) => antwortenFuer(r, rolleIn(z, r.gebiet));
+export const sichtbar = (z: Zustand, r: Runde | Thema) => antwortenFuer(r, rolleIn(z, wo(z, r)));
 
 /** Reihenfolge fürs Auge: je Frage anders, aber immer gleich. Sonst stünde der echte Kurs stets oben. */
 export function gemischt<A extends { id: string }>(frage: string, liste: readonly A[]): A[] {
@@ -431,9 +439,30 @@ export function naechsterTag(z: Zustand, inhalte: Inhalte, handyAus: boolean, zi
 function amHandy(z: Zustand) {
   z.abend -= HANDY_STUECK;
   z.amHandy += HANDY_STUECK;
-  z.akku = grenze(z.akku - 3, 100);
+  z.akku = grenze(z.akku - HANDY_AKKU, 100);
   z.nah = grenze(z.nah - 3, 100);
 }
+
+/** Eine Frage per Nachricht beantworten: wirkt ein Drittel so stark. Mit `fertig` liegt sie danach auch links nicht mehr. */
+function schreibe(z: Zustand, t: Thema, w: Antwort, fertig?: boolean) {
+  const wirkung = alsNachricht(z, w.w, t.farbe, t.id);
+  const p = { ...pfeile(wirkung), mehr: verschiebung(z, wirkung) }, vorher = { bw: { ...z.bw }, st: { ...z.st } };
+  trageEin(z, wirkung);
+  z.folgen.push({ tag: z.tag, thema: t.id, titel: t.titel, ort: t.ort, gebiet: t.gebiet, rueckblick: w.r ?? w.f, echt: !!w.echt, handy: true, ...p, ...stimmen(vorher, z) });
+  z.geschrieben[t.id] = z.tagNr;
+  if (fertig) z.gespielt[t.id] = z.tagNr;
+  if (t.wieder) z.male[t.id] = (z.male[t.id] ?? 0) + 1;
+  z.antworten[t.id] = `${t.id}.${w.id}`;
+}
+/** Welche Frage diese Antwort am Handy gleich mit erledigt, sonst null. Steht sie schon im laufenden Tag, redet man dort. */
+export function erledigtFrage(z: Zustand, inhalte: Inhalte, n: Nachricht, wahl: number): { t: Thema; w: Antwort } | null {
+  const wie = n.antworten?.[wahl]?.wie, t = wie && !z.plan.includes(n.frage!) && tagesThemen(z, inhalte).find((x) => x.id === n.frage);
+  if (!t) return null;
+  const da = sichtbar(z, t).filter((a) => !gesperrt({ ...z, presseHeute: false }, a));
+  const w = wie.map((id) => da.find((a) => a.id === id)).find(Boolean);
+  return w ? { t, w } : null;
+}
+export const HANDY_AKKU = 3;
 
 /** Die einzige Stelle, an der sich das Spiel ändert. Gibt einen neuen Zustand zurück. */
 export function tue(alt: Zustand, a: Aktion, inhalte: Inhalte): Zustand {
@@ -495,7 +524,7 @@ export function tue(alt: Zustand, a: Aktion, inhalte: Inhalte): Zustand {
           du: { akku: p.mehr.du.akku || alt.du.akku, nah: p.mehr.du.nah || alt.du.nah, beliebt: p.mehr.du.beliebt || alt.du.beliebt, presse: p.mehr.du.presse || alt.du.presse, rueckhalt: p.mehr.du.rueckhalt || alt.du.rueckhalt } };
       } else z.folgen.push({ tag: z.tag, thema: t.id, titel: t.titel, ort: t.ort, gebiet: t.gebiet, rueckblick: w.r ?? w.f, echt: !!w.echt, ...p, ...stimmen(vorher, z) });
       if (w.weiter) {
-        z.runde = { ...w.weiter, zweite: true, gebiet: t.gebiet };
+        z.runde = { ...w.weiter, zweite: true, gebiet: wo(z, t) };
         return z;
       }
       z.runde = null;
@@ -514,10 +543,15 @@ export function tue(alt: Zustand, a: Aktion, inhalte: Inhalte): Zustand {
       else falsch('Hier geht es nicht weiter');
       return z;
     case 'handy': {
-      const w = nachrichten(z, inhalte).find((x) => x.id === a.id)?.antworten?.[a.wahl];
+      const n = nachrichten(z, inhalte).find((x) => x.id === a.id), w = n?.antworten?.[a.wahl];
       if (!w || z.handyFertig[a.id] !== undefined || z.phase === 'ende') return falsch('Diese Antwort gibt es nicht');
       z.handyFertig[a.id] = a.wahl;
       if (w.w) wende(z, w.w);
+      const mit = a.fertig && erledigtFrage(z, inhalte, n!, a.wahl);
+      if (mit) {
+        schreibe(z, mit.t, mit.w, true);
+        z.akku = grenze(z.akku - HANDY_AKKU, 100);
+      }
       return z;
     }
     case 'schlafen':
@@ -530,13 +564,7 @@ export function tue(alt: Zustand, a: Aktion, inhalte: Inhalte): Zustand {
       if (!t || handyRest(z) < HANDY_STUECK) return falsch('Das geht heute Abend nicht mehr');
       const w = sichtbar(z, t).find((x) => x.id === a.wahl);
       if (!w || gesperrtAlsNachricht(z, w)) return falsch('Diese Antwort geht nicht als Nachricht');
-      const wirkung = alsNachricht(z, w.w, t.farbe, t.id);
-      const p = { ...pfeile(wirkung), mehr: verschiebung(z, wirkung) }, vorher = { bw: { ...z.bw }, st: { ...z.st } };
-      trageEin(z, wirkung);
-      z.folgen.push({ tag: z.tag, thema: t.id, titel: t.titel, ort: t.ort, gebiet: t.gebiet, rueckblick: w.r ?? w.f, echt: !!w.echt, handy: true, ...p, ...stimmen(vorher, z) });
-      z.geschrieben[t.id] = z.tagNr;
-      if (t.wieder) z.male[t.id] = (z.male[t.id] ?? 0) + 1;
-      z.antworten[t.id] = `${t.id}.${w.id}`;
+      schreibe(z, t, w, a.fertig);
       amHandy(z);
       return z;
     }

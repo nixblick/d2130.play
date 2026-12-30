@@ -52,7 +52,8 @@ Nach den Terminen bleiben **vier Stunden Feierabend**. Privates und Handy teilen
 | **Handy aus** | nichts | Akku + 10, Familie und Freunde + 6 |
 
 - Am Handy gehen höchstens zwei Stunden. Wer das Handy abends benutzt hat, bekommt den Bonus fürs Ausschalten nicht mehr.
-- Ein Thema bleibt nach einer Nachricht auf dem Tisch, man kann noch hingehen. Als liegen geblieben zählt es dann nicht mehr, auch nicht an späteren Tagen. Wiederkehrende Themen lassen sich nach ein paar Tagen erneut beantworten.
+- **Am Handy erledigt heißt auch auf dem Tisch erledigt** (Tester, 30.12.2026). Das gilt für Liegengebliebenes und für Meldungen, hinter denen eine Frage steckt, etwa die Panne des Busses. Kosten: Akku − 3. Am Knopf steht, ob die Antwort die Frage erledigt oder ob man hinmuss. Wiederkehrende Themen kommen trotzdem wieder.
+- Für Spielstände von vorher gilt im Protokoll die alte Regel: Ein Thema blieb nach einer Nachricht auf dem Tisch. Als liegen geblieben zählt es dann nicht mehr, auch nicht an späteren Tagen. Wiederkehrende Themen lassen sich nach ein paar Tagen erneut beantworten.
 - Antworten, die zu einer zweiten Gesprächsrunde führen, gehen nur im Termin. Nachrichten allein gelten nicht als Handeln: Ein Tag ohne Termin bleibt ein Tag ohne Termin.
 - **Wiederkehrende Themen** (Sprechstunde, Schreibtisch, Klingeln) ziehen beim zweiten Mal nur halb, danach immer weniger.
 - **Meldungen am Handy** verschieben das Land nur, wenn sie eine Folge deiner eigenen Entscheidungen sind. In echt blieben diese unbeantwortet.

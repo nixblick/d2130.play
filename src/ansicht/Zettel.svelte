@@ -48,7 +48,7 @@
       data-frage={t.id} class={['z', { drin: lager.plan.includes(t.id), zu: !!terminGrund(t, lager.presse), frist: t.frist }]}
       style:--c="var(--{t.farbe})" style:--r="{[-0.5, 0.4, -0.2, 0.6, -0.4, 0.3][i % 6]}deg" disabled={z.phase !== 'planen'}
       onpointerdown={(e) => runter(e, t)} onpointermove={bewegt} onpointerup={hoch} onpointercancel={() => (zieht = null)}
-      onclick={() => !geradeGezogen && lege(t.id)}
+      onclick={() => !geradeGezogen && lege(t.id)} title={t.worum && lager.text(t.worum)}
     ><i class="zeichen"><Zeichen art={t.farbe} /></i><b>{lager.text(t.titel)}</b><em>{t.std} Std</em><small>{t.ort}, <span class={{ eilig: t.frist }}>{hinweis(t)}</span></small></button>
   {:else}<p class="leer">{anderswo.length ? `Hier wartet heute nichts auf dich. Anderswo schon:` : 'Hier wartet heute nichts auf dich.'}</p>
     {#each anderswo as g (g.id)}<button class="hin" onclick={() => lager.springe(g.id === 'bund' ? 'tisch' : g.id)}>{g.zahl === 1 ? 'Eine Frage' : `${g.zahl} Fragen`}: {g.name}</button>{/each}

@@ -93,9 +93,13 @@ export interface Thema extends Omit<Runde, 'presse'> {
   ort: string;
   gebiet: Gebiet;
   std: number;
+  /** worum es geht, in Alltagssprache */
+  worum?: string;
   /** ganze Tage, zum Beispiel 2011-03-11 */
   von: string;
   bis: string;
+  /** zeitlose Alltagsfrage: im Spieljahr bis dahin offen */
+  laenger?: string;
   art: 'wartet' | 'heute' | 'sonst';
   figur: string;
   rolle: string;
@@ -146,7 +150,10 @@ export interface Nachricht {
   gebiet?: 'bw';
   /** nur in diesen Tempi, sonst in allen */
   tempo?: Tempo[];
-  antworten?: { t: string; r: string; w?: Wirkung }[];
+  /** die Frage, um die es hier geht */
+  frage?: string;
+  /** `wie`: So viel wie diese Antwort auf `frage`, die erste, die deine Rolle geben darf. Damit ist sie erledigt. `hin`: Dafür muss man einen Termin machen */
+  antworten?: { t: string; r: string; w?: Wirkung; wie?: string[]; hin?: true }[];
 }
 
 export interface Ereignis {
@@ -192,9 +199,10 @@ export type Aktion =
   | { a: 'beginne'; termine: string[]; privat: string | null; presse: boolean; /** Kommt die Presse auch zum Privaten mit? Fehlt in älteren Ständen, dann gilt `presse`. */ presseAbend?: boolean }
   /** Kennung der Antwort */
   | { a: 'antwort'; wahl: string }
-  | { a: 'handy'; id: string; wahl: number }
+  /** `fertig`: Die Antwort erledigt auch die Frage, um die es geht. Fehlt in Ständen bis Fassung 8, dort blieb sie liegen */
+  | { a: 'handy'; id: string; wahl: number; fertig?: true }
   /** ein Thema abends per Nachricht erledigen */
-  | { a: 'nachholen'; id: string; wahl: string }
+  | { a: 'nachholen'; id: string; wahl: string; fertig?: true }
   | { a: 'post'; id: string }
   | { a: 'weiter' }
   | { a: 'schlafen'; handyAus: boolean };
