@@ -65,8 +65,8 @@ function probeVorlage(z: JZ, a: JahrAktion, grund: string | null, akku: number):
   } catch { /* Dann verbieten es die Regeln ganz, und `grund` sagt warum */ }
   return { grund, akku, danach, e: danach && vergleiche(z, danach), beliebt: danach ? danach.beliebt - z.beliebt : 0, rueckhalt: danach ? danach.rueckhalt - z.rueckhalt : 0 };
 }
-export function probeEtat(z: JZ, ebene: EtatEbene, plan: Zahlen): Probe & { geld: number } {
-  const a = { a: 'etat' as const, ebene, plan };
+export function probeEtat(z: JZ, ebene: EtatEbene, plan: Zahlen, kredit?: number): Probe & { geld: number } {
+  const a = { a: 'etat' as const, ebene, plan, ...(kredit !== undefined && { kredit }) };
   return { ...probeVorlage(z, a, etatGrund(z, reg, a), etatAkku(z, reg, a)), geld: Object.entries(plan).reduce((s, [id, pct]) => { const p = etatPosten(reg, ebene, id)!; return s + etatGeld(p, pct) - etatGeld(p, etatStand(z, ebene, id)); }, 0) };
 }
 export function probeBlatt(z: JZ, l: Omit<Extract<JahrAktion, { a: 'blatt' }>, 'a'>): Probe {

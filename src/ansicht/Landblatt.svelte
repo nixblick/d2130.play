@@ -43,10 +43,7 @@
       {/if}
     {/if}
     <h3 class="ab">Landeskasse: {kasse ? mio(kasse, true) : 'wie geplant'}</h3>
-    <div class="kasse" aria-hidden="true"><i class={{ rot: kasse < 0 }} style:left="{kasse < 0 ? Math.max(0, 50 + (kasse / b.grenze) * 50) : 50}%" style:width="{Math.min(50, (Math.abs(kasse) / b.grenze) * 50)}%"></i><u></u></div>
-    <p class="klein skala"><span>−{b.grenze} Mio.: Schluss</span><span>wie in echt</span><span>+{b.grenze} Mio.</span></p>
-    <p class="klein">So viel steht das Land besser oder schlechter da als in Wirklichkeit. Steht mehr als die Hälfte des Erlaubten im Minus, kostet das jeden Monat Rückhalt.</p>
-    <h3 class="ab">Wofür das Land Geld ausgibt</h3>
+    <p class="klein">{kasse < 0 ? `Dieses Geld ist ausgegeben, aber noch nicht da. Bei ${b.grenze} Millionen macht der Landtag Schluss, ab der Hälfte kostet das Loch jeden Monat Rückhalt.` : kasse > 0 ? 'So viel ist gegenüber dem echten Plan übrig. Du kannst es ausgeben oder Schulden abzahlen.' : 'Der ganze Haushalt, wie er in echt beschlossen war. Alles mit Regler kannst du ändern.'}</p>
     {#key l}<Regler ebene={l} />{/key}
   </div>
   <aside>
@@ -80,15 +77,11 @@
   .stand small { color: var(--leise); line-height: 1.3; margin-top: 0.15rem; }
   .balken { display: block; position: relative; height: 0.9rem; background: #d3d0c4; margin: 0.3rem 0; }
   .balken i { display: block; height: 100%; background: var(--gruen); transition: width 0.6s; }
-  .balken .rot, .kasse .rot { background: var(--rot); }
+  .balken .rot { background: var(--rot); }
   .balken s { position: absolute; top: -0.2rem; bottom: -0.2rem; width: 3px; background: var(--tinte); }
   .link { text-decoration: underline; font-weight: 600; margin-top: 0.2rem; }
   .ressorts { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.4rem; }
   .ressorts button { background: #fff; border: 2px solid var(--tinte); border-radius: 3px; padding: 0.2rem 0.6rem; font-weight: 600; }
-  .kasse { position: relative; height: 1.1rem; background: var(--holz); margin-top: 0.4rem; }
-  .kasse i { position: absolute; top: 0; bottom: 0; background: var(--gruen); transition: all 0.6s; }
-  .kasse u { position: absolute; left: 50%; top: -0.25rem; bottom: -0.25rem; width: 4px; margin-left: -2px; background: var(--tinte); }
-  .skala { display: flex; justify-content: space-between; }
   .bau { border-left: 5px solid #cfc8b4; padding: 0.15rem 0 0.15rem 0.7rem; margin-top: 0.6rem; line-height: 1.33; }
   .bau b, .bau span { display: block; }
   .bau span { color: var(--leise); font-size: 0.95rem; }

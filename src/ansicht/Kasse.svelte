@@ -47,8 +47,8 @@
     </table>
     <p class="klein">Echte Zahlen: <Quellen ids={[...h.jahr2011.quellen, ...seit.flatMap((s) => s.quellen), ...h.schuldenbremse.flatMap((x) => x.quellen)]} /></p>
 
-    <h3 class="ab">Wofür der Bund Geld ausgibt</h3>
-    <p class="klein">Beträge laut Plan 2011. Steuervorteile stehen hier nicht: Das ist Geld, das gar nicht erst hereinkommt. {#if darf}Was du drehst, gilt für 2012.{/if}</p>
+    <h3 class="ab">Der ganze Haushalt des Bundes</h3>
+    <p class="klein">{b.schulden2012 === null ? 'Die Waage zeigt den Plan 2011 mit deinen Änderungen, denn für 2012 gibt es noch keine Zahl.' : b.ausgaben2012 === null ? 'Neue Schulden für 2012, Ausgaben noch nach dem Plan 2011. Der Entwurf kommt im Juli.' : 'Die Waage zeigt das Jahr 2012 mit allem, was du geändert hast.'}</p>
     <Regler ebene="bund" />
     <h3 class="ab">Was auf dem Blatt steht</h3>
     {#if zeilen.length}
@@ -96,7 +96,8 @@
 
 <style>
   .kasse { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 2rem; }
-  @container (max-width: 46rem) { .kasse { grid-template-columns: minmax(0, 1fr); } }
+  .kasse > div { min-width: 0; --bis-rechts: 0; }
+  @container (max-width: 46rem) { .kasse { grid-template-columns: minmax(0, 1fr); } .kasse > div { --bis-rechts: 1; } }
   h3 { font-size: 1.25rem; line-height: 1.2; }
   .ab { margin-top: 1.4rem; }
   .gross { font-size: 2.5rem; font-weight: 700; line-height: 1.15; }

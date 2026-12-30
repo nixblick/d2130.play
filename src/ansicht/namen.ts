@@ -68,6 +68,6 @@ export const stunden = (min: number) => {
 const tausender = (n: number) => String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+$)/g, '.');
 const vorzeichen = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '');
 /** Aus Mio. Euro: „26,1 Mrd. Euro“ */
-export const mrd = (mio: number, zeichen = false) => `${zeichen ? vorzeichen(mio) : mio < 0 ? '−' : ''}${(Math.abs(mio) / 1000).toFixed(1).replace('.', ',')} Mrd. Euro`;
+export const mrd = (mio: number, zeichen = false) => `${zeichen ? vorzeichen(mio) : mio < 0 ? '−' : ''}${(Math.abs(mio) / 1000).toFixed(1).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.')} Mrd. Euro`;
 /** „306 Mio. Euro“, ab 10.000 in Mrd. */
 export const mio = (n: number, zeichen = false) => (Math.abs(n) >= 10000 ? mrd(n, zeichen) : `${zeichen ? vorzeichen(n) : n < 0 ? '−' : ''}${tausender(n)} Mio. Euro`);

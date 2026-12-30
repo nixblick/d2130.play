@@ -1,7 +1,8 @@
 import { inhalteJahr } from '../inhalte';
 import { DRUCK } from '../regeln/jahr-daten';
 import { posten, steuer } from '../regeln/jahr-geld';
-import type { HebelId, PartnerId, Vorhaben } from '../regeln/jahr-typen';
+import { mio } from './namen';
+import type { HebelId, PartnerId, Regler, Vorhaben } from '../regeln/jahr-typen';
 /** Hebel und Stand eines Vorhabens in Alltagsworten */
 export const HEBEL_KNOPF = (h: HebelId, um: number) =>
   h === 'kuerzen' ? (um === 100 ? 'Ganz streichen' : um === 50 ? 'Halbieren' : `Um ${um} % kürzen`) : h === 'auslaufen' ? 'Auslaufen lassen' : h === 'bedingung' ? 'An Bedingungen knüpfen' : h === 'ausbauen' ? `Um ${um} % ausbauen` : h === 'neu' ? 'Neu einführen' : 'Behalten';
@@ -11,10 +12,16 @@ export const HEBEL_WIE: Record<HebelId, string> = {
 };
 /** Stellung eines Reglers: „10 % mehr“ */
 export const prozentText = (um: number) => (um === -100 ? 'ganz gestrichen' : um ? `${Math.abs(um)} % ${um > 0 ? 'mehr' : 'weniger'}` : 'wie in echt');
+/** Wie ein Regler steht: als Satz, in Mio. Euro oder in Prozent */
+export function standWort(p: Regler, stand: number): string {
+  if ('saetze' in p && p.saetze) return p.saetze[p.stufen!.indexOf(stand)]!;
+  return p.einheit === 'mio' && stand ? mio(stand, true) : prozentText(stand);
+}
+const reglerVon = (id: string) => [...inhalteJahr.jahr!.etats.bund.posten, ...inhalteJahr.jahr!.etats.bund.einnahmen].find((p) => 'geld:etat.' + p.id === id);
 export function hebelText(v: Vorhaben): string {
   if (v.art === 'subvention') return HEBEL_KNOPF(v.hebel!, v.um ?? 100);
   if (v.art === 'steuer') return v.stufe ? inhalteJahr.jahr!.steuern.find((s) => s.id === v.id)!.stufen.find((s) => s.stufe === v.stufe)!.satz : 'Wie bisher';
-  if (v.id.startsWith('geld:etat.')) return prozentText(v.um ?? 0);
+  if (v.id.startsWith('geld:etat.')) return standWort(reglerVon(v.id)!, v.um ?? 0);
   return v.bund2012 < 0 ? 'Neue Ausgabe' : 'Mehr in der Kasse';
 }
 /** Wohin der Druck von außen zeigt und ob er reicht, damit die Regierung nachgibt */

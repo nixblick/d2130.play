@@ -159,8 +159,8 @@ export function wendeJahr(z: JZ, reg: JahrRegister, w: JahrWirkung, k: { pfad: s
 }
 
 /** Ein Regler im Bundeshaushalt. Er steht als Vorhaben auf dem Blatt, also dürfen Partner ihn streichen wie alles andere. */
-export function setzeEtat(z: JZ, reg: JahrRegister, x: { id: string; name: string; um: number; geld: number; level: Vorhaben['level']; partner: Vorhaben['partner']; gruppen: Zahlen }) {
-  const { level, partner, gruppen } = x, v = setze(z, reg, { id: 'geld:etat.' + x.id, art: 'geld', um: x.um, bund2012: x.geld, voll: x.geld, laender: 0, geld2011: 0, rot: [], aerger: {}, level, partner, gruppen }, { pfad: 'etat.' + x.id, name: x.name, von: 'du', buendel: false, voll: true, regler: true, schon: { level: {}, partner: {}, gruppen: {}, laender: {} } });
+export function setzeEtat(z: JZ, reg: JahrRegister, x: { id: string; name: string; um: number; geld: number; /** Geld je Jahr danach */ voll: number; level: Vorhaben['level']; partner: Vorhaben['partner']; gruppen: Zahlen }) {
+  const { level, partner, gruppen } = x, v = setze(z, reg, { id: 'geld:etat.' + x.id, art: 'geld', um: x.um, bund2012: x.geld, voll: x.voll, laender: 0, geld2011: 0, rot: [], aerger: {}, level, partner, gruppen }, { pfad: 'etat.' + x.id, name: x.name, von: 'du', buendel: false, voll: true, regler: true, schon: { level: {}, partner: {}, gruppen: {}, laender: {} } });
   if (!x.um) z.jahr.vorhaben = z.jahr.vorhaben.filter((y) => y !== v);
 }
 /** Du ziehst selbst zurück, was noch nicht beschlossen ist: Level ganz, Ärger nur halb, Freude ganz weg. */

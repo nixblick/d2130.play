@@ -74,12 +74,13 @@ export interface Blatt {
   ersparnis2012: number; ersparnisVoll: number; laender: number;
   zeilen: Vorhaben[];
 }
+/** Um wie viel deine Vorhaben die Ausgaben senken: Zuschüsse und Regler. Steuern und Steuervorteile ändern die Einnahmen */
+export const weniger2012 = (j: Jahr, reg: JahrRegister) => j.vorhaben.reduce((s, v) => s + (zaehlt(v) && ((v.art === 'geld' && !reg.etats.bund.einnahmen.some((p) => v.id === 'geld:etat.' + p.id)) || (v.art === 'subvention' && posten(reg, v.id)!.art === 'finanzhilfe')) ? v.bund2012 : 0), 0);
 /** Das Haushaltsblatt zum Zeigen. Ohne Vorhaben stehen da die echten Zahlen des Tages. */
 export function blatt(z: Zustand, reg: JahrRegister): Blatt {
   const j = z.jahr!, e = ersparnis2012(j), echt2012 = bekannt(reg, z.tag, 'schulden2012'), echt2011 = bekannt(reg, z.tag, 'schulden2011')!, a = bekannt(reg, z.tag, 'ausgaben2012');
   const offen = j.vorhaben.filter(zaehlt), summe = (l: Vorhaben[], k: 'bund2012' | 'voll' | 'laender') => l.reduce((s, v) => s + v[k], 0);
-  // Weniger Zuschüsse senken die Ausgaben, Steuern und Steuervorteile ändern die Einnahmen
-  const ausgaben2012 = a === null ? null : a - summe(offen.filter((v) => v.art === 'geld' || (v.art === 'subvention' && posten(reg, v.id)!.art === 'finanzhilfe')), 'bund2012');
+  const ausgaben2012 = a === null ? null : a - weniger2012(j, reg);
   const schulden2012 = echt2012 === null ? null : echt2012 - e, hoechstens2012 = grenze2012(reg, z.tag);
   return {
     schulden2011: echt2011 - ersparnis2011(j), echt2011, schulden2012, echt2012, ausgaben2012, einnahmen2012: ausgaben2012 === null || schulden2012 === null ? null : ausgaben2012 - schulden2012,

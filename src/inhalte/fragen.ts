@@ -26,12 +26,12 @@ function jahr(w: FragenWirkung, a?: FragenAntwort): JahrWirkung | undefined {
 }
 
 function wirkung(wo: string, w: FragenWirkung = {}, a?: FragenAntwort): Wirkung {
-  bekannt(wo, w, 'werte', 'wahl', 'atom', 'koalition', 'nachahmer', 'presse', 'akku', 'familie', 'beliebt', 'rueckhalt', ...(imJahr(wo) ? JAHR : []), ...(imLand(wo) ? ['kasse', 'volk'] : []));
+  bekannt(wo, w, 'werte', 'wahl', 'atom', 'koalition', 'nachahmer', 'presse', 'akku', 'familie', 'beliebt', 'rueckhalt', ...(imJahr(wo) ? JAHR : []), ...(imLand(wo) ? ['kasse', 'volk', 'etat'] : []));
   bekannt(wo, w.wahl ?? {}, 'bw', 'st', ...(imJahr(wo) ? ['bund'] : []));
-  const { werte, wahl, familie, partner: _1, gruppen: _2, laender: _3, druck: _4, haushalt: _5, subvention: _6, steuer: _7, abweichler: _8, kasse, volk, ...rest } = w, j = jahr(w, a);
+  const { werte, wahl, familie, partner: _1, gruppen: _2, laender: _3, druck: _4, haushalt: _5, subvention: _6, steuer: _7, abweichler: _8, kasse, volk, etat, ...rest } = w, j = jahr(w, a);
   return {
     ...rest, ...(werte && { level: werte }), ...(wahl?.bw && { bw: wahl.bw }), ...(wahl?.st && { st: wahl.st }), ...(familie && { nah: familie }),
-    ...(a?.merkt && { merke: a.merkt }), ...(a?.klang && { art: a.klang }), ...(j && { jahr: j }), ...((kasse || volk) && { land: { ...volk, ...(kasse && { kasse }) } }),
+    ...(a?.merkt && { merke: a.merkt }), ...(a?.klang && { art: a.klang }), ...(j && { jahr: j }), ...((kasse || volk || etat) && { land: { ...volk, ...(kasse && { kasse }), ...(etat && { etat }) } }),
   };
 }
 function antwort(wo: string, a: FragenAntwort): Antwort {

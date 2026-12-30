@@ -8,6 +8,7 @@ import type { AusgangId, Bundeswahl, Jahr, JahrAktion, JahrProtokoll, JahrRegist
 import { kopie } from './kopie';
 import { beschliesseBlatt, DRUCK_AKKU, druckGrund, druckStaerke, druecke, dreheRegler } from './etat';
 import { landAnfang, landbild, landMonat, nimmAmt, pruefeLand, stelleLandweichen, stimmeAb, verlasseLand, volkAnfang, wendeLand } from './land';
+import { bitcoinMonat, tauscheBitcoin } from './bitcoin';
 import { fliegtAuf, geldAnfang, geldbild, geldRolle, gib, gibGrund, oeffneToepfe, verteile, verteileGrund, zahltag } from './toepfe';
 import { imSpiel, mehrheit, neuwahl, sitzeVon, sonntagsfrage, tagPlus, wahltagNach } from './jahr-wahl';
 import { ablaufend, anfang, bleibtLiegen, gesperrt, gesperrtAlsNachricht, grenze, istLandfrage, istStill, naechsterTag, rundeGanz, sichtbar, tagesThemen, thema, tue, TAGE, TON_START, WAHL_BW, WAHL_ST, wirklich, wochenstand } from './spiel';
@@ -38,7 +39,7 @@ export function anfangJahr(p: JahrProtokoll, inhalte: Inhalte): JZ {
     bund, platzSeit: null, krisentage: [], vorhaben: [], einfluss: null0, basis: {}, regiert: ['schwarz', 'schwarz_sued', 'gelb'], gruppen: {}, stufen: {}, protest: {}, spaeter: [], laender: {}, druck: {}, abweichler: 0,
     weichen: { koalition2011: 'schwarz_gelb', krise2011: 'ruhe', vertrauen2011: 'nicht_gestellt', neuwahl2011: 'keine' },
     bundDelta: keinDelta(), zusagen: [], gesperrtBis: {}, krach: {}, ausschuss: null, ausschussBestellt: false, erfuellt: {}, gefallen: {}, verbraucht: {}, angebotTag: null, verhandlungSeit: null, vertrauen: null, misstrauen: null, wahltag: null, ausloeser: null, wahl: null,
-    anrufe: [], drohungen: [], klagen: [], abstimmungen: [], haushalt: 'offen', land: landAnfang(), volk: volkAnfang(reg), direkt: null, geld: geldAnfang(), vorlagen: { tag: '', n: 0 }, druckTag: null, zwischenbild: false, sprung: null, meldungen: [], chronik: [], letzte: null,
+    anrufe: [], drohungen: [], klagen: [], abstimmungen: [], haushalt: 'offen', land: landAnfang(), volk: volkAnfang(reg), direkt: null, geld: geldAnfang(), bitcoin: null, vorlagen: { tag: '', n: 0 }, druckTag: null, zwischenbild: false, sprung: null, meldungen: [], chronik: [], letzte: null,
   };
   const da: JZ = { ...z, tag, ereignisse: [], woche: { ...z.woche, ab: tag, ereignisse: [] }, jahr };
   oeffneToepfe(da, reg, true);
@@ -122,7 +123,7 @@ export function gesperrtJahr(z: Zustand, a: Antwort, inhalte: Inhalte): string |
 /** Dasselbe für den Abend am Handy: Geld, Zusagen und Schritte beschließt man nie per Nachricht. */
 export function gesperrtAlsNachrichtJahr(z: Zustand, a: Antwort, inhalte: Inhalte): string | null {
   const w = a.w.jahr;
-  if (!a.echt && a.w.land && (a.w.land.kasse || a.w.land.quorum || a.w.land.termin)) return 'Das beschließt man im Termin, nicht am Handy';
+  if (!a.echt && a.w.land && (a.w.land.kasse || a.w.land.etat || a.w.land.quorum || a.w.land.termin)) return 'Das beschließt man im Termin, nicht am Handy';
   if (!a.echt && w && (w.subvention || w.steuer || w.haushalt || w.zusage || w.schritt || w.haelt)) return 'Das beschließt man im Termin, nicht am Handy';
   return gesperrtAlsNachricht(z, a) ?? gesperrtJahr(z, a, inhalte);
 }
@@ -289,6 +290,7 @@ function geschehen(z: JZ, inhalte: Inhalte, alt: string, neu: string) {
     if (erster > neu) break;
     zahltag(z, reg, erster);
     landMonat(z, reg, erster);
+    bitcoinMonat(z, reg, erster);
   }
   if (neu === TAG.silvester) fliegtAuf(z, reg, neu);
   const termine: { tag: string; tu: () => void }[] = [];
@@ -418,6 +420,8 @@ export function tueJahr(alt: JZ, a: JahrAktion, inhalte: Inhalte): JZ {
       return dreheRegler(alt, reg, a);
     case 'blatt':
       return beschliesseBlatt(alt, reg, a);
+    case 'bitcoin':
+      return tauscheBitcoin(alt, reg, a);
     case 'druck': {
       const grund = druckBlattGrund(alt, reg, a.posten, a.um);
       if (grund) falsch(grund);

@@ -36,6 +36,8 @@ export interface LandWirkung {
   /** nötige Ja-Stimmen in Zehntelprozent aller Berechtigten */
   quorum?: number;
   termin?: 'ansetzen' | 'absagen';
+  /** stellt Regler im Landeshaushalt. Gebucht wird nur das Geld, alles andere steht in der Antwort */
+  etat?: Zahlen;
 }
 export type VolkAusgang = 'weiterbau' | 'ausstieg' | 'quorum';
 export interface Volksabstimmung { tag: string; ja: number; beteiligung: number; /** Ja in Zehntelprozent aller Berechtigten */ jaVonAllen: number; quorum: number; ausgang: VolkAusgang }
@@ -60,6 +62,10 @@ export interface Land {
   kasse: number;
   /** Regler im Landeshaushalt, Prozent gegenüber dem echten Plan. Was auf 0 steht, fehlt */
   etat: Zahlen;
+  /** Regler, die eine Antwort gestellt hat, mit dem Stand von dort */
+  zugesagt: Zahlen;
+  /** Mio. Euro. Plus: Kredit aufgenommen, die Kasse ist voller. Minus: alte Schulden getilgt */
+  kredit: number;
   /** Rückhalt beim letzten Ausscheiden */
   rueckhalt: number;
   /** Tag, an dem sich die Koalition von dir getrennt hat */
@@ -73,12 +79,22 @@ export interface VolkStand { ja: number; beteiligung: number; quorum: number; te
 // ---------- Geld lenken ----------
 export type EtatEbene = 'bund' | LandId;
 export interface EtatWirkung extends Partial<Record<LevelId, number>> { partner?: Partial<Record<PartnerId, number>>; gruppen?: Zahlen; beliebt?: number; rueckhalt?: number }
-export interface EtatPosten {
-  id: string; name: string; art: 'aufgabe' | 'zuschuss' | 'fest'; /** Mio. Euro */ betrag: number; herkunft?: string;
-  /** Prozent, 0 heißt wie in echt. Fehlt bei `fest` */
-  stufen?: number[]; schritt?: number; mehr?: EtatWirkung; weniger?: EtatWirkung; dafuer: string; dagegen: string; quellen: string[];
+/** laufend: Prozent vom Mehr je Jahr. aufbau: Prozent von allem, was sich angesammelt hat. flut: Schutz beim Hochwasser 2013. `ab` zählt Jahre nach dem ersten */
+export interface Rendite { art: 'laufend' | 'aufbau' | 'flut'; prozent: number; ab: number; wie: string }
+interface Drehbar {
+  id: string; name: string; /** Mio. Euro */ betrag: number; herkunft?: string;
+  /** Prozent, mit `einheit: mio` Mio. Euro. 0 heißt wie in echt. Fehlt bei Festem */
+  stufen?: number[]; schritt?: number; einheit?: 'mio'; mehr?: EtatWirkung; weniger?: EtatWirkung;
+  /** so viele Schritte wirken ganz, danach nur noch ein Viertel */
+  satt?: number; /** so viel Prozent zahlt das Land selbst */ eigen?: number; rendite?: Rendite; quellen: string[];
 }
-export interface Etat { name: string; jahr: string; gesamt: number; /** größtes Minus, das der Landtag mitmacht */ grenze?: number; quellen: string[]; posten: EtatPosten[] }
+export interface EtatPosten extends Drehbar { art: 'aufgabe' | 'zuschuss' | 'fest'; bereich: string; dafuer: string; dagegen: string; /** Finanzhilfen des Bundes aus diesem Ministerium, die einzeln gedreht werden */ darin?: string[] }
+export interface Einnahme extends Drehbar { art: 'satz' | 'steuer' | 'fest'; warum: string; /** Beschriftung der Stufen */ saetze?: string[]; steuern?: string[]; /** was ein Land im Bundesrat verlangen kann */ fordern?: string[]; /** bringt nur in einem Jahr Geld */ einmal?: boolean }
+export type Regler = EtatPosten | Einnahme;
+export interface Schulden { stand: number; am: string; /** laut Plan */ neu: number; /** Tausendstel */ zins: number; kredit?: { schritt: number; hoechstens: number; rueckhalt: number }; quellen: string[] }
+export interface Etat { name: string; jahr: string; gesamt: number; /** größtes Minus, das der Landtag mitmacht */ grenze?: number; quellen: string[]; posten: EtatPosten[]; einnahmen: Einnahme[]; schulden: Schulden; /** Euro */ kaffeekasse: number }
+/** Kurs in Euro-Cent je Bitcoin */
+export interface Bitcoinkurs { monate: Zahlen; jahre: Zahlen; quellen: string[] }
 export type TopfId = 'privat' | 'verband' | 'partei' | 'stiftung';
 export interface Einkommen { netto: number; fest: number; wovon: string; quellen?: string[] }
 export interface TopfRegister { id: TopfId; name: string; einheit: string; schritt: number; was: string; quellen?: string[]; einkommen: Record<string, Einkommen>; ausgaben: [string, number][] }
@@ -86,7 +102,7 @@ export interface GeldWirkung extends Partial<Record<LevelId, number>> { beliebt?
 export interface Marke { ab: number; text: string; wirkung: GeldWirkung; strafe?: { topf: TopfId; mal: number } }
 export interface Ziel { id: string; topf: TopfId; name: string; was: string; art?: 'kampagne' | 'verboten'; je?: number; marken: Marke[]; quellen?: string[] }
 export interface Panne { ab: string; kosten: number; titel: string; da: string; ohne: string; wirkung: GeldWirkung }
-export interface GeldRegister { toepfe: TopfRegister[]; ziele: Ziel[]; pannen: Panne[] }
+export interface GeldRegister { toepfe: TopfRegister[]; ziele: Ziel[]; pannen: Panne[]; bitcoin: Bitcoinkurs }
 export interface Topf {
   konto: number;
   /** Dauerauftrag: Ziel → Betrag im Monat */
@@ -164,7 +180,7 @@ export interface Klage { posten: string; gruppe: string; faelligNr: number; stan
 /** Was über Nacht oder nach einer Antwort geschah. `text` ist fertig zum Zeigen, mit Platzhaltern wie {gelb} */
 export interface Meldung {
   tag: string;
-  art: 'krach' | 'ausschuss' | 'rueckzug' | 'vertrauen' | 'misstrauen' | 'neuwahl' | 'koalition' | 'station' | 'gestrichen' | 'zusage' | 'demo' | 'klage' | 'drohung' | 'abstimmung' | 'druck' | 'bremse' | 'land';
+  art: 'krach' | 'ausschuss' | 'rueckzug' | 'vertrauen' | 'misstrauen' | 'neuwahl' | 'koalition' | 'station' | 'gestrichen' | 'zusage' | 'demo' | 'klage' | 'drohung' | 'abstimmung' | 'druck' | 'bremse' | 'land' | 'bitcoin';
   text: string; posten?: string; partner?: PartnerId; gruppe?: string;
 }
 export interface Abstimmung { id: 'efsf' | 'haushalt' | 'vertrauen' | 'misstrauen'; tag: string; ja: number; nein: number; x: number; angenommen: boolean }
@@ -220,6 +236,8 @@ export interface Jahr {
   /** Das Spiel begann erst nach der Wahl in diesem Land, mit dem echten Ergebnis */
   direkt: LandId | null;
   geld: GeldStand;
+  /** der Scherz mit der Kaffeekasse. muenzen in Tausendsteln */
+  bitcoin: { ebene: EtatEbene; tag: string; euro: number; muenzen: number; verkauft: { tag: string; euro: number } | null } | null;
   /** so viele Vorlagen hast du an diesem Tag schon beschlossen */
   vorlagen: { tag: string; n: number };
   /** zuletzt Druck auf dem Blatt gemacht */
@@ -247,7 +265,9 @@ export type JahrAktion =
   /** den Ländern die Hälfte ihres Ausfalls ersetzen */
   | { a: 'ausgleich'; posten: string }
   /** Regler im Haushalt: Posten → Prozent gegenüber echt. In der Opposition und als Beratung ist es ein Antrag */
-  | { a: 'etat'; ebene: EtatEbene; plan: Zahlen }
+  | { a: 'etat'; ebene: EtatEbene; plan: Zahlen; /** nur im Land: wo Kredit (plus) oder Tilgung (minus) stehen soll, Mio. Euro */ kredit?: number }
+  /** die Kaffeekasse der Regierung, genau einmal */
+  | { a: 'bitcoin'; ebene: EtatEbene; tu: 'kaufen' | 'verkaufen' }
   /** eine Vorlage zu Subventionen und Steuern, direkt vom Blatt */
   | { a: 'blatt'; subvention?: { id: string; hebel: HebelId; um?: number }[]; steuer?: { id: string; stufe: number }[]; weg?: string[] }
   /** ohne Amt im Bund: öffentlich Druck auf einen Posten machen. um: 1 mehr, -1 weniger */

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { lager } from './lager.svelte';
   import { AMT_NAME, datum, LAND_NAME, LEVEL_NAME, mio, mrd, PARTEI_FARBE } from './namen';
-  import { hebelText, prozentText } from './hebel';
+  import { hebelText, standWort } from './hebel';
   import { inhalteJahr } from '../inhalte';
   import { schlussbild } from '../regeln/jahr';
   import { hatMehrheit } from '../regeln/jahr-kern';
@@ -14,6 +14,7 @@
   import Quellen from './Quellen.svelte';
   import Quelltext from './Quelltext.svelte';
   import Volk from './Volk.svelte';
+  import Zukunft from './Zukunft.svelte';
   /** Silvester 2011. Acht Ausgänge, jeder stellt etwas anderes nach vorn. Darunter steht immer dein Jahr neben dem echten */
   const z = $derived(lager.jahr!);
   const s = $derived(schlussbild(z, inhalteJahr));
@@ -81,20 +82,22 @@
     </table>
     {#if s.bremse}<p class="warn">Das liegt über der Schuldenbremse. Eine Klage ist angekündigt.</p>{/if}
     <p class="klein">Echte Zahlen: <Quellen ids={[...reg.haushalt.jahr2011.quellen, ...reg.haushalt.jahr2012.quellen]} /></p>
+    {#if z.jahr.bund === 'regierung' && !ohne}<Zukunft ebene="bund" ende />{/if}
     {#if s.gesetze.length}<h3>Abstimmungen</h3>{#each s.gesetze as a, i (i)}<p>{ { haushalt: 'Haushalt 2012', efsf: 'Rettungsschirm', vertrauen: 'Vertrauensfrage', misstrauen: 'Misstrauensvotum' }[a.id] }: <b>{a.ja} Ja{a.id === 'haushalt' || a.id === 'efsf' ? `, ${a.nein} Nein` : `, nötig ${a.nein}`}</b>, {a.angenommen ? 'angenommen' : 'durchgefallen'}{a.id === 'haushalt' ? '. In echt 307 zu 253' : a.id === 'efsf' ? '. In echt 523 zu 85' : ''}</p>{/each}{/if}
   {:else if seite === 'laender'}
     {#each laender as l (l.id)}
       <div class="zwei block">
         <div><h2>{LAND_NAME[l.id]}</h2>
           <p>{l.amt ? `${AMT_NAME[l.amt]}, seit dem ${datum(l.land.seit!).tag}.` : l.land.raus ? `Bis zum ${datum(l.land.raus).tag}, dann hat sich die Koalition von dir getrennt.` : 'Du hattest hier ein Amt und hast es abgegeben.'}{l.land.regierte && l.amt === 'regierung' ? ` Rückhalt am Ende: ${l.rueckhalt}.` : ''}</p>
-          <p><b>Landeskasse: {l.land.kasse ? `${mio(l.land.kasse, true)} gegenüber echt` : 'genau wie in echt'}.</b></p>
-          {#each reg.etats[l.id].posten.filter((p) => l.land.etat[p.id]) as p (p.id)}<p class="v"><b>{p.name}</b><em>{prozentText(l.land.etat[p.id]!)}</em></p>{/each}
+          <p><b>Haushalt: {l.land.kasse - l.land.kredit ? `${mio(l.land.kasse - l.land.kredit, true)} gegenüber echt` : 'genau wie in echt'}.</b>{l.land.kredit > 0 ? ` Dazu ${mio(l.land.kredit)} Kredit aufgenommen.` : l.land.kredit < 0 ? ` ${mio(-l.land.kredit)} davon alte Schulden abbezahlt.` : ''}{l.land.kasse > 0 ? ` ${mio(l.land.kasse)} lagen Silvester noch in der Kasse, da greift gern jemand zu.` : ''}</p>
+          {#each [...reg.etats[l.id].einnahmen, ...reg.etats[l.id].posten].filter((p) => l.land.etat[p.id]) as p (p.id)}<p class="v"><b>{p.name}</b><em>{standWort(p, l.land.etat[p.id]!)}</em></p>{/each}
           {#if l.volk}<h3 class="ab">Der Bahnhof</h3><Volk v={l.volk.stand} geplant={l.volk.geplant} vorbei={l.volk.vorbei} />{/if}
         </div>
         <div><h3>Was von dir bleibt</h3>
           {#each bleibt(l) as [n, text], i (i)}<p class="v"><b>{lager.text(n!)}</b><span>{lager.text(text!)}</span></p>{:else}<p>{Object.values(l.land.etat).some((v) => v) ? 'Den Haushalt hast du verändert. Alle anderen Entscheidungen waren wie in Wirklichkeit.' : 'Du hast entschieden wie in Wirklichkeit.'}</p>{/each}
         </div>
       </div>
+      {#if l.land.regierte}<Zukunft ebene={l.id} ende />{/if}
     {/each}
     {#if s.geld.ziele.length}
       <h2>Was dein Geld ermöglicht hat</h2>

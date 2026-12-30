@@ -1,8 +1,9 @@
-import { hebe, melde, type JZ } from './jahr-kern';
-import type { JahrRegister, Land, LandId, LandWirkung, VolkStand, Volksabstimmung } from './jahr-typen';
+import { minus, plus, rund } from './jahr-geld';
+import { hebe, imTempo, melde, stelleLevel, versoehnt, type JZ } from './jahr-kern';
+import type { EtatEbene, EtatWirkung, JahrRegister, Land, LandId, LandWirkung, Regler, Zahlen, VolkStand, Volksabstimmung } from './jahr-typen';
 import { kopie } from './kopie';
 import { AEMTER, amtGebiet, grenze, istLandfrage, legeAmtAb, rundeGanz, RUECKHALT_KNAPP, RUECKHALT_START, WAHL_BW, WAHL_ST } from './spiel';
-import type { Aktion, Amt, Inhalte, Partei, Ressort, Zustand } from './typen';
+import type { Aktion, Amt, Inhalte, LevelId, Partei, Ressort, Zustand } from './typen';
 
 /**
  * Regieren im Land, nur im Spieljahr: in Magdeburg ab dem 21. März, in Stuttgart ab dem 14. April, jeweils bis Silvester.
@@ -18,11 +19,11 @@ export const UMBILDUNG = 10;
 /** So weit können Entscheidungen Ja-Anteil und Beteiligung höchstens verschieben, in Zehntelpunkten */
 export const VOLK_DECKEL = { ja: 120, beteiligung: 100 };
 /** So viele Zehntelpunkte Finanzen ist eine Kasse wert, die genau um `grenze` besser oder schlechter dasteht, und so weit geht es höchstens */
-const FINANZEN_LAND = { jeGrenze: 10, hoechstens: 15 };
+const FINANZEN_LAND = { jeGrenze: 10, hoechstens: 15, tilgung: 10 };
 /** Steht die Kasse schlechter als die halbe Grenze, kostet das jeden Monat Rückhalt */
 export const MONAT_SCHULDEN = 6;
 
-const leeresLand = (): Land => ({ gefragt: false, seit: null, regierte: false, ab: null, ressort: null, kasse: 0, etat: {}, rueckhalt: RUECKHALT_START, raus: null, antrag: null });
+const leeresLand = (): Land => ({ gefragt: false, seit: null, regierte: false, ab: null, ressort: null, kasse: 0, etat: {}, zugesagt: {}, kredit: 0, rueckhalt: RUECKHALT_START, raus: null, antrag: null });
 export const landAnfang = (): Record<LandId, Land> => ({ bw: leeresLand(), st: leeresLand() });
 export const volkAnfang = (reg: JahrRegister): VolkStand => ({ ja: 0, beteiligung: 0, quorum: reg.land_bw.abstimmung.quorum, termin: null, ergebnis: null });
 
@@ -67,18 +68,62 @@ export function stelleLandweichen(z: JZ) {
   else if (z.tag > '2011-11-27') w.volk2011 = 'keine';
 }
 
-/** Was die Landeskasse für die Finanzen wert ist, in Zehntelpunkten */
-export const finanzenLand = (kasse: number, grenzeLand: number) => Math.max(-FINANZEN_LAND.hoechstens, Math.min(FINANZEN_LAND.hoechstens, rundeGanz(kasse, FINANZEN_LAND.jeGrenze, grenzeLand)));
-/** Bucht in der Landeskasse. Das hebt oder senkt sofort die Finanzen, der Unterschied zählt, nie doppelt. */
-export function bucheLand(z: JZ, reg: JahrRegister, land: LandId, betrag: number) {
-  const l = z.jahr.land[land], g = reg.etats[land].grenze!, vorher = finanzenLand(l.kasse, g);
-  l.kasse += betrag;
-  z.level.finanzen = grenze(z.level.finanzen + finanzenLand(l.kasse, g) - vorher, 1000);
+/** Was Kasse und Tilgung für die Finanzen wert sind, in Zehntelpunkten. Geliehenes Geld zählt nicht als eigenes, Tilgen zählt extra */
+export const finanzenLand = (kasse: number, grenzeLand: number, kredit = 0) =>
+  Math.max(-FINANZEN_LAND.hoechstens, Math.min(FINANZEN_LAND.hoechstens, rundeGanz(kasse - kredit, FINANZEN_LAND.jeGrenze, grenzeLand))) + Math.min(FINANZEN_LAND.tilgung, rundeGanz(Math.max(0, Math.min(-kredit, kasse - kredit)), FINANZEN_LAND.jeGrenze, grenzeLand));
+/** Bucht in der Landeskasse. Das hebt oder senkt sofort die Finanzen, der Unterschied zählt, nie doppelt. Ein Kredit füllt die Kasse, Tilgen leert sie. */
+export function bucheLand(z: JZ, reg: JahrRegister, land: LandId, betrag: number, kredit = 0) {
+  const l = z.jahr.land[land], g = reg.etats[land].grenze!, vorher = finanzenLand(l.kasse, g, l.kredit);
+  l.kasse += betrag + kredit;
+  l.kredit += kredit;
+  z.level.finanzen = grenze(z.level.finanzen + finanzenLand(l.kasse, g, l.kredit) - vorher, 1000);
 }
+/** Mio. Euro, die ein Reglerstand mehr oder weniger bewegt, mit dem Geld von Bund und EU */
+export const etatMenge = (p: Regler, stand: number) => (p.einheit === 'mio' ? stand : (p.betrag * stand) / 100);
+/** Mio. Euro, die ein Reglerstand der Kasse bringt. Minus heißt: Es kostet. Bei Einnahmen bringt Mehr etwas, bei Ausgaben Weniger, dort aber nur den eigenen Anteil */
+export const etatGeld = (p: Regler, stand: number) => rund(etatMenge(p, stand) * (p.art === 'satz' ? 1 : -(p.eigen ?? 100) / 100));
+/** Alles mit Regler auf einer Ebene: Ausgaben und Einnahmen */
+export const etatPosten = (reg: JahrRegister, ebene: EtatEbene, id: string): Regler | undefined => reg.etats[ebene].posten.find((p) => p.id === id) ?? reg.etats[ebene].einnahmen.find((p) => p.id === id && p.art === 'satz');
+const GEDREHT: LevelId[] = ['demokratie', 'luft', 'klima', 'wohlstand', 'zusammenhalt', 'finanzen'];
+/** Was ein Reglerstand auslöst, gemessen am echten Plan */
+export function etatWirkung(p: Regler, pct: number) {
+  const w: EtatWirkung = (pct > 0 ? p.mehr : p.weniger) ?? {}, schritte = Math.abs(pct) / (p.schritt ?? 1), n = p.satt && schritte > p.satt ? p.satt + (schritte - p.satt) / 4 : schritte, mal = <K extends string>(o: Partial<Record<K, number>> = {}) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, rund((v as number) * n)]).filter(([, v]) => v)) as Partial<Record<K, number>>;
+  return { level: mal(Object.fromEntries(GEDREHT.filter((k) => w[k]).map((k) => [k, w[k]!])) as Partial<Record<LevelId, number>>), partner: mal(w.partner), gruppen: mal(w.gruppen) as Zahlen, beliebt: rund((w.beliebt ?? 0) * n), rueckhalt: rund((w.rueckhalt ?? 0) * n) };
+}
+/** Was ein neuer Plan im Land bewegt, noch ohne Kappung bei 0 und 100 */
+export function landDiff(z: JZ, reg: JahrRegister, land: LandId, plan: [Regler, number][], kredit = z.jahr.land[land].kredit) {
+  const l = z.jahr.land[land], k = reg.etats[land].schulden.kredit!, preis = (v: number) => (v > 0 ? rund((v / k.schritt) * k.rueckhalt) : 0);
+  const s = { /** ohne das Geliehene */ kasse: 0, kredit: kredit - l.kredit, beliebt: 0, rueckhalt: versoehnt(preis(kredit), preis(l.kredit), l.kredit > 0), level: {} as Partial<Record<LevelId, number>> };
+  for (const [p, pct] of plan) {
+    const war = l.etat[p.id] ?? 0, a = etatWirkung(p, war), b = etatWirkung(p, pct);
+    s.kasse += etatGeld(p, pct) - etatGeld(p, war);
+    // Was du in einem Gespräch zugesagt hast, hat dort schon alles ausgelöst. Es zurückzudrehen bringt keinen Dank mehr
+    const zusage = !!war && l.zugesagt[p.id] === war, dank = (v: number) => (zusage ? Math.min(0, v) : v);
+    s.beliebt += dank(versoehnt(b.beliebt, a.beliebt, !!war));
+    s.rueckhalt += dank(versoehnt(b.rueckhalt, a.rueckhalt, !!war));
+    // Das Tempo rechnet je Reglerstand, nicht je Bewegung. So führt Hin und Zurück genau zum Anfang
+    const level = minus(imTempo(z, b.level), imTempo(z, a.level));
+    s.level = plus(s.level, zusage ? (Object.fromEntries(Object.entries(level).map(([k, v]) => [k, dank(v!)])) as typeof level) : level);
+  }
+  return s;
+}
+
 /** Rechnet Landeskasse und Volksabstimmung nach einer Antwort dazu. */
 export function wendeLand(z: JZ, reg: JahrRegister, land: LandId, w: LandWirkung, drittel = false) {
   const v = z.jahr.volk, teil = (n = 0) => (drittel ? rundeGanz(n, 1, 3) : n), deckel = (n: number, d: number) => Math.max(-d, Math.min(d, n));
   if (w.kasse) bucheLand(z, reg, land, w.kasse);
+  // Dieselbe Steuer steht auch als Regler im Haushalt. Es zählt nur der Unterschied zu dem, was dort schon eingestellt ist
+  const { etat, zugesagt } = z.jahr.land[land];
+  for (const [id, stand] of Object.entries(w.etat ?? {})) {
+    const p = etatPosten(reg, land, id)!, d = landDiff(z, reg, land, [[p, 0]]);
+    // Erst geht zurück, was der Regler bewirkt hatte. Was jetzt kommt, steht in der Antwort
+    stelleLevel(z, d.level);
+    z.beliebt = grenze(z.beliebt + d.beliebt, 100);
+    z.rueckhalt = grenze(z.rueckhalt + d.rueckhalt, 100);
+    bucheLand(z, reg, land, etatGeld(p, stand) - etatGeld(p, etat[id] ?? 0));
+    if (stand) etat[id] = zugesagt[id] = stand;
+    else delete etat[id];
+  }
   if (v.ergebnis) return;
   v.ja = deckel(v.ja + teil(w.ja), VOLK_DECKEL.ja);
   v.beteiligung = deckel(v.beteiligung + teil(w.beteiligung), VOLK_DECKEL.beteiligung);

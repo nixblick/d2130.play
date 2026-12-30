@@ -5,7 +5,7 @@ export interface Wirkung {
   // Nur im Spieljahr 2011, siehe docs/format.md
   abweichler?: number; partner?: Record<string, number>; gruppen?: Record<string, number>; laender?: Record<string, number>; druck?: Record<string, number>;
   /** Regieren in Baden-Württemberg, nur Fragen mit b */
-  kasse?: number; volk?: { ja?: number; beteiligung?: number; quorum?: number; termin?: 'ansetzen' | 'absagen' };
+  kasse?: number; etat?: Record<string, number>; volk?: { ja?: number; beteiligung?: number; quorum?: number; termin?: 'ansetzen' | 'absagen' };
   haushalt?: Record<string, number>; subvention?: { id: string; hebel: string; um?: number }[]; steuer?: { id: string; stufe: number }[];
 }
 export interface Antwort {

@@ -11,6 +11,7 @@ import { spielJahr, WIE_IN_ECHT, WUERFELN, type W } from './helfer-jahr';
 
 const reg = inhalte.jahr!, TEMPI: Tempo[] = ['zuegig', 'normal', 'ausfuehrlich'];
 const los = (rolle: JahrRolle, tempo: Tempo = 'normal', start?: LandId) => anfangJahr(neuesJahr(rolle, tempo, inhalte, start), inhalte);
+const alle = (e: EtatEbene) => [...reg.etats[e].posten, ...reg.etats[e].einnahmen].filter((p) => p.stufen);
 const land = (l: LandId, amt: 'regierung' | 'opposition' | 'beratung' = 'regierung') => tueJahr(los('mensch', 'normal', l), { a: 'amt', amt, ressort: 'geld', ...(l === 'bw' && { gebiet: 'bw' }) }, inhalte);
 const nacht = (z: JZ) => tueJahr(tueJahr(z, { a: 'beginne', termine: [], privat: null, presse: false }, inhalte), { a: 'schlafen', handyAus: true }, inhalte);
 /** Weiter bis zu diesem Tag, ohne Termine */
@@ -22,7 +23,7 @@ const frisch = (z: JZ): JZ => ({ ...z, akku: 100, jahr: { ...z.jahr, vorlagen: {
 
 describe('Regler im Haushalt', () => {
   it.each(['st', 'bw'] as LandId[])('%s: Jeder Regler lässt sich drehen, und hin und zurück bringt nie etwas', (l) => {
-    for (const p of reg.etats[l].posten) for (const pct of p.stufen?.filter(Boolean) ?? []) {
+    for (const p of alle(l)) for (const pct of p.stufen?.filter(Boolean) ?? []) {
       const z = land(l), mach = (x: JZ, v: number) => tueJahr(frisch(x), { a: 'etat', ebene: l, plan: { [p.id]: v } }, inhalte);
       if (etatGrund(z, reg, { a: 'etat', ebene: l, plan: { [p.id]: pct } })) continue;
       const hin = mach(z, pct);
@@ -37,7 +38,7 @@ describe('Regler im Haushalt', () => {
   });
   it('Bund: hin und zurück bringt nie etwas, das Geld steht auf dem Blatt für 2012', () => {
     const z = bis(los('bundesregierung'), '2011-05-12');
-    for (const p of reg.etats.bund.posten) for (const pct of p.stufen?.filter(Boolean) ?? []) {
+    for (const p of alle('bund')) for (const pct of p.stufen?.filter(Boolean) ?? []) {
       const hin = tueJahr(frisch(z), { a: 'etat', ebene: 'bund', plan: { [p.id]: pct } }, inhalte);
       expect(blatt(hin, reg).ersparnis2012).toBe(etatGeld(p, pct));
       expect(etatStand(hin, 'bund', p.id)).toBe(pct);
@@ -242,12 +243,12 @@ describe('Geld lenken', () => {
 describe('Zufall mit Reglern und Geld', () => {
   const zieh = <X>(l: X[], w: W) => l[Math.floor(w() * l.length)]!;
   const wild = (z: JZ, w: W): JahrAktion[] => {
-    const ebene = zieh(['bund', 'bw', 'st'] as EtatEbene[], w), p = zieh(reg.etats[ebene].posten.filter((x) => x.stufen), w), s = zieh(reg.subventionen, w), t = zieh(reg.geld.toepfe, w), k = { posten: zieh(reg.subventionen, w).id, um: zieh([1, -1] as const, w) };
+    const ebene = zieh(['bund', 'bw', 'st'] as EtatEbene[], w), p = zieh(alle(ebene), w), s = zieh(reg.subventionen, w), t = zieh(reg.geld.toepfe, w), k = { posten: zieh(reg.subventionen, w).id, um: zieh([1, -1] as const, w) };
     const plan = Object.fromEntries(reg.geld.ziele.filter((x) => x.topf === t.id && w() < 0.4).map((x) => [x.id, t.schritt * Math.floor(w() * 6)]));
     return [
       ...(w() < 0.3 && z.wahlSt ? [{ a: 'amt', amt: zieh(['regierung', 'opposition', 'beratung', 'frei'] as const, w), ressort: 'energie', ...(z.wahlBw && w() < 0.5 && { gebiet: 'bw' }) } as JahrAktion] : []),
       ...(w() < 0.15 ? [{ a: 'platz', platz: zieh(['regierung', 'opposition', 'keins'] as const, w) } as JahrAktion] : []),
-      { a: 'etat', ebene, plan: { [p.id]: zieh(p.stufen!, w) } }, { a: 'blatt', subvention: [{ id: s.id, hebel: zieh(s.spiel.hebel, w), um: zieh([25, 50, 100], w) }] }, { a: 'druck', posten: s.id, um: zieh([1, -1] as const, w) },
+      { a: 'etat', ebene, plan: { [p.id]: zieh(p.stufen!, w) }, ...(ebene !== 'bund' && w() < 0.4 && { kredit: reg.etats[ebene].schulden.kredit!.schritt * (Math.floor(w() * 9) - 4) }) }, { a: 'bitcoin', ebene, tu: zieh(['kaufen', 'verkaufen'] as const, w) }, { a: 'blatt', subvention: [{ id: s.id, hebel: zieh(s.spiel.hebel, w), um: zieh([25, 50, 100], w) }] }, { a: 'druck', posten: s.id, um: zieh([1, -1] as const, w) },
       { a: 'verteile', topf: t.id, plan, kampagne: k }, { a: 'gib', topf: t.id, ziel: zieh(reg.geld.ziele, w).id, betrag: t.schritt * 2 },
     ];
   };
@@ -263,6 +264,6 @@ describe('Zufall mit Reglern und Geld', () => {
     }
   });
   it('Jeder Reglerstand hat ganze Wirkungen', () => {
-    for (const e of Object.values(reg.etats)) for (const p of e.posten) for (const s of p.stufen ?? []) { const w = etatWirkung(p, s); for (const v of [w.beliebt, w.rueckhalt, ...Object.values(w.level), ...Object.values(w.partner)]) expect(Number.isInteger(v)).toBe(true); }
+    for (const e of Object.values(reg.etats)) for (const p of [...e.posten, ...e.einnahmen]) for (const s of p.stufen ?? []) { const w = etatWirkung(p, s); for (const v of [w.beliebt, w.rueckhalt, ...Object.values(w.level), ...Object.values(w.partner)]) expect(Number.isInteger(v)).toBe(true); }
   });
 });

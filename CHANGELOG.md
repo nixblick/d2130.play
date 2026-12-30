@@ -1,6 +1,14 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- **Der ganze Haushalt** für Bund, Baden-Württemberg und Sachsen-Anhalt: alle Einnahmen und Ausgaben, bis die Summe stimmt, nach Themen sortiert, dazu „Nur Subventionen“ und „Zahlt sich später aus“
+- **Steuern im Haushaltsblatt:** Länder drehen Grunderwerbsteuer (3,5 bis 6,5 Prozent), Wasserentgelt und Gebühren, der Bund alle Steuern. Was ein Land nicht bestimmt, fordert es im Bundesrat
+- **Kredit und Schulden abzahlen** auf einem Regler, mit Knopf für „Loch stopfen“ und „Alles Übrige abzahlen“
+- **Der Blick bis 2021:** Was aus deinem Haushalt wird, Jahr für Jahr, live beim Schieben und im Schlussbild. Weniger Zinsen, Sonne und Wind, gute Schulen und Steuerprüfer bringen Geld zurück, das wieder in Schulden oder Sonne gehen kann. Dazu das Jahr, in dem alles abbezahlt wäre
+- **Die Kaffeekasse:** ein Scherz mit Bitcoin zum echten Kurs von 2011
+- Nach der Prüfung durch Antigravity: kein doppelt benutztes Geld beim Abzahlen, die Waage des Bundes stimmt an jedem Tag des Jahres, Zusagen aus Gesprächen lassen sich nicht zu Geld oder Rückhalt machen
+- Wer streicht, was Bund und EU mitbezahlen, verliert auch deren Geld
+- Fragen 0.11.0 übernommen
 - **Regieren im Land ist spielbar:** auf der Startseite „Sachsen-Anhalt regieren“ und „Baden-Württemberg regieren“, im laufenden Jahr per Anruf. Blatt „Land“ mit Rückhalt, Landeskasse, Chefsache, Reglern für jeden Posten und dem, woran man gemessen wird. Volksabstimmung und Rauswurf haben ein eigenes Bild, das Schlussbild beginnt mit dem Land
 - **Regler für den Haushalt**, Bund und Land, Vorschau vor dem Beschluss. Bei Subventionen und Steuern an jeder Zeile „Weg damit“, bis zu fünf Posten in einer Vorlage
 - **Dein Geld:** Gehalt, Verbands-, Partei- und Stiftungskasse mit Dauerauftrag, dazu die App „Geld“ und Nachrichten der Bank

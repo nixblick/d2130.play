@@ -1,10 +1,9 @@
-import { aktiv, minus, plus, posten, rund, stationTag, stecktSchon, steuer, wertSteuer, wertSubvention } from './jahr-geld';
-import { imTempo, nimmZurueck, partnerName, pruefeKrise, stelleLevel, setzeEtat, versoehnt, wendeJahr, type JZ } from './jahr-kern';
-import type { EtatEbene, EtatPosten, EtatWirkung, HebelId, JahrAktion, JahrRegister, LandId, PartnerId, Zahlen } from './jahr-typen';
+import { aktiv, minus, plus, posten, stationTag, stecktSchon, steuer, wertSteuer, wertSubvention } from './jahr-geld';
+import { nimmZurueck, partnerName, pruefeKrise, stelleLevel, setzeEtat, wendeJahr, type JZ } from './jahr-kern';
+import type { EtatEbene, HebelId, JahrAktion, JahrRegister, PartnerId, Regler } from './jahr-typen';
 import { kopie } from './kopie';
-import { amtVon, bucheLand, stelleLandweichen } from './land';
+import { amtVon, bucheLand, etatGeld, etatPosten, etatWirkung, landDiff, stelleLandweichen } from './land';
 import { grenze, istStill, RUECKHALT_KNAPP } from './spiel';
-import type { LevelId } from './typen';
 
 /**
  * Regieren mit Reglern, nur im Spieljahr: der Haushalt im Bund und im Land, Subventionen und Steuern direkt vom Blatt.
@@ -18,31 +17,9 @@ export const VORLAGE_POSTEN = 5;
 /** Ohne Regierungsamt im Land: ein Antrag, eine Zeile, eine Stufe, höchstens ein Erfolg im Monat */
 export const ANTRAG = { akku: 10, beliebt: { opposition: 40, beratung: 30 } };
 
-const GEDREHT: LevelId[] = ['demokratie', 'luft', 'klima', 'wohlstand', 'zusammenhalt', 'finanzen'];
-export const etatPosten = (reg: JahrRegister, ebene: EtatEbene, id: string) => reg.etats[ebene].posten.find((p) => p.id === id);
+export { etatGeld, etatPosten, etatWirkung };
 /** Wo ein Regler gerade steht, in Prozent gegenüber echt */
 export const etatStand = (z: JZ, ebene: EtatEbene, id: string) => (ebene === 'bund' ? (aktiv(z.jahr, 'geld:etat.' + id)?.um ?? 0) : (z.jahr.land[ebene].etat[id] ?? 0));
-/** Mio. Euro, die ein Reglerstand der Kasse bringt. Minus heißt: Es wird mehr ausgegeben */
-export const etatGeld = (p: EtatPosten, pct: number) => rund((-p.betrag * pct) / 100);
-/** Was ein Reglerstand auslöst, gemessen am echten Plan */
-export function etatWirkung(p: EtatPosten, pct: number) {
-  const w: EtatWirkung = (pct > 0 ? p.mehr : p.weniger) ?? {}, n = Math.abs(pct) / (p.schritt ?? 1), mal = <K extends string>(o: Partial<Record<K, number>> = {}) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, (v as number) * n]).filter(([, v]) => v)) as Partial<Record<K, number>>;
-  return { level: mal(Object.fromEntries(GEDREHT.filter((k) => w[k]).map((k) => [k, w[k]!])) as Partial<Record<LevelId, number>>), partner: mal(w.partner), gruppen: mal(w.gruppen) as Zahlen, beliebt: (w.beliebt ?? 0) * n, rueckhalt: (w.rueckhalt ?? 0) * n };
-}
-/** Was ein neuer Plan im Land bewegt, noch ohne Kappung bei 0 und 100 */
-function landDiff(z: JZ, land: LandId, plan: [EtatPosten, number][]) {
-  const l = z.jahr.land[land], s = { kasse: 0, beliebt: 0, rueckhalt: 0, level: {} as Partial<Record<LevelId, number>> };
-  for (const [p, pct] of plan) {
-    const war = l.etat[p.id] ?? 0, a = etatWirkung(p, war), b = etatWirkung(p, pct);
-    s.kasse += etatGeld(p, pct) - etatGeld(p, war);
-    s.beliebt += versoehnt(b.beliebt, a.beliebt, !!war);
-    s.rueckhalt += versoehnt(b.rueckhalt, a.rueckhalt, !!war);
-    // Das Tempo rechnet je Reglerstand, nicht je Bewegung. So führt Hin und Zurück genau zum Anfang
-    s.level = plus(s.level, minus(imTempo(z, b.level), imTempo(z, a.level)));
-  }
-  return s;
-}
-
 const heute = (z: JZ) => (z.jahr.vorlagen.tag === z.tag ? z.jahr.vorlagen.n : 0);
 export const vorlagenUebrig = (z: JZ) => VORLAGEN - heute(z);
 /** Was für jede Vorlage gilt */
@@ -70,30 +47,35 @@ export const haushaltZu = (z: JZ, reg: JahrRegister, tag = z.tag) => (tag === z.
 type EtatAktion = Extract<JahrAktion, { a: 'etat' }>;
 const geaendert = (z: JZ, reg: JahrRegister, a: EtatAktion) => Object.entries(a.plan).flatMap(([id, pct]) => {
   const p = etatPosten(reg, a.ebene, id);
-  return p && etatStand(z, a.ebene, id) !== pct ? [[p, pct] as [EtatPosten, number]] : [];
+  return p && etatStand(z, a.ebene, id) !== pct ? [[p, pct] as [Regler, number]] : [];
 });
+const borgt = (z: JZ, a: EtatAktion) => a.ebene !== 'bund' && a.kredit !== undefined && a.kredit !== z.jahr.land[a.ebene].kredit;
 export function etatAkku(z: JZ, reg: JahrRegister, a: EtatAktion) {
   const amt = amtVon(z);
-  return a.ebene !== 'bund' && amt && amt.amt !== 'regierung' ? ANTRAG.akku : VORLAGE_AKKU.grund + VORLAGE_AKKU.regler * geaendert(z, reg, a).length;
+  return a.ebene !== 'bund' && amt && amt.amt !== 'regierung' ? ANTRAG.akku : VORLAGE_AKKU.grund + VORLAGE_AKKU.regler * (geaendert(z, reg, a).length + Number(borgt(z, a)));
 }
 /** Warum dieser Plan gerade nicht geht, sonst null */
 export function etatGrund(z: JZ, reg: JahrRegister, a: EtatAktion): string | null {
   const { ebene } = a;
   if (!Object.hasOwn(reg.etats, ebene) || !a.plan || typeof a.plan !== 'object') return 'Diesen Haushalt gibt es nicht';
   for (const [id, pct] of Object.entries(a.plan)) if (!etatPosten(reg, ebene, id)?.stufen?.includes(pct)) return 'Diese Stufe gibt es nicht';
+  const leiht = reg.etats[ebene].schulden.kredit;
+  if (a.kredit !== undefined && (!leiht || !Number.isInteger(a.kredit) || a.kredit % leiht.schritt || Math.abs(a.kredit) > leiht.hoechstens)) return 'Diesen Kredit gibt es nicht';
   const neu = geaendert(z, reg, a), amt = amtVon(z);
   if (ebene === 'bund' ? z.jahr.bund !== 'regierung' : amt?.land !== ebene) return 'Dafür brauchst du dort ein Amt';
-  if (!neu.length) return 'Es hat sich nichts geändert';
+  if (!neu.length && !borgt(z, a)) return 'Es hat sich nichts geändert';
   const grund = vorlageGrund(z, etatAkku(z, reg, a));
   if (grund) return grund;
   if (ebene === 'bund') {
     if (haushaltZu(z, reg)) return 'Die letzte Runde ist vorbei, der Haushalt 2012 steht';
     return krachGrund(z, reg, summe(neu.map(([p, pct]) => minus(etatWirkung(p, pct).partner, etatWirkung(p, etatStand(z, 'bund', p.id)).partner))));
   }
-  const l = z.jahr.land[ebene], d = landDiff(z, ebene, neu), g = reg.etats[ebene].grenze!;
-  if (d.kasse < 0 && l.kasse + d.kasse < -g) return `Der Landtag macht bei ${g} Millionen Euro Minus Schluss. Nimm vorher irgendwo etwas weg`;
+  const l = z.jahr.land[ebene], d = landDiff(z, reg, ebene, neu, a.kredit), g = reg.etats[ebene].grenze!, um = d.kasse + d.kredit;
+  if ((a.kredit ?? l.kredit) < 0 && l.kasse + um < 0) return d.kredit < 0 ? 'Abzahlen geht nur mit Geld, das übrig ist' : 'Dieses Geld hast du schon zum Abzahlen benutzt. Zahl weniger ab, dann geht es';
+  if (um < 0 && l.kasse + um < -g) return `Der Landtag macht bei ${g} Millionen Euro Minus Schluss. Nimm irgendwo etwas weg, dreh an einer Steuer oder nimm Kredit auf`;
   if (amt!.amt === 'regierung') return d.rueckhalt < 0 && z.rueckhalt < RUECKHALT_KNAPP ? `Dafür fehlt dir der Rückhalt der Koalition: ${z.rueckhalt}, nötig sind ${RUECKHALT_KNAPP}` : null;
-  const [[p, pct]] = neu as [[EtatPosten, number]], noetig = ANTRAG.beliebt[amt!.amt as 'opposition' | 'beratung'];
+  if (borgt(z, a) || neu.some(([p]) => p.art === 'satz')) return 'Steuern und Kredit beschließt nur die Regierung';
+  const [[p, pct]] = neu as [[Regler, number]], noetig = ANTRAG.beliebt[amt!.amt as 'opposition' | 'beratung'];
   if (neu.length > 1 || Math.abs(p.stufen!.indexOf(pct) - p.stufen!.indexOf(etatStand(z, ebene, p.id))) > 1) return 'Ein Antrag dreht einen Regler um eine Stufe';
   if (l.antrag === z.tag.slice(0, 7)) return 'Ein Antrag im Monat kommt durch, mehr gönnt dir die Regierung nicht';
   return z.beliebt < noetig ? `Dafür musst du beliebter sein: ${noetig} nötig, du hast ${z.beliebt}` : null;
@@ -107,14 +89,18 @@ export function dreheRegler(alt: JZ, reg: JahrRegister, a: EtatAktion): JZ {
   if (a.ebene === 'bund') {
     for (const [p, pct] of neu) {
       const { level, partner, gruppen } = etatWirkung(p, pct), geld = etatGeld(p, pct);
-      setzeEtat(z, reg, { id: p.id, name: p.name, um: pct, geld, level, partner, gruppen });
+      setzeEtat(z, reg, { id: p.id, name: p.name, um: pct, geld, voll: 'einmal' in p && p.einmal ? 0 : geld, level, partner, gruppen });
     }
     pruefeKrise(z, reg);
     return z;
   }
-  const l = z.jahr.land[a.ebene], d = landDiff(z, a.ebene, neu), regiert = z.amt === 'regierung';
-  for (const [p, pct] of neu) if (pct) l.etat[p.id] = pct; else delete l.etat[p.id];
-  bucheLand(z, reg, a.ebene, d.kasse);
+  const l = z.jahr.land[a.ebene], d = landDiff(z, reg, a.ebene, neu, a.kredit), regiert = z.amt === 'regierung';
+  for (const [p, pct] of neu) {
+    if (pct) l.etat[p.id] = pct;
+    else delete l.etat[p.id];
+    delete l.zugesagt[p.id];
+  }
+  bucheLand(z, reg, a.ebene, d.kasse, d.kredit);
   stelleLevel(z, d.level);
   z.beliebt = grenze(z.beliebt + d.beliebt, 100);
   if (regiert) z.rueckhalt = grenze(z.rueckhalt + d.rueckhalt, 100);
