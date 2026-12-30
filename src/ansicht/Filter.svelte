@@ -1,16 +1,17 @@
 <script lang="ts">
-  import { lager, inhalte } from './lager.svelte';
+  import { lager } from './lager.svelte';
   import { PARTEI_FARBE, prozent } from './namen';
   import { landWert, spanne, WERTE, type FilterId } from '../inhalte/laender';
   import { ECHT_BW, ECHT_ST, PARTEIEN, verschiebe } from '../regeln/wahl';
+  const inhalte = $derived(lager.inhalte);
   const z = $derived(lager.z!);
   const wert = $derived(WERTE.find((w) => w.id === lager.filter));
   const quelle = (id: string) => inhalte.quellen.find((q) => q.id === id)!;
-  const LISTE: [FilterId | null, string][] = [[null, 'Landschaft'], ['regierung', 'Wer regiert'], ...WERTE.map((w): [FilterId, string] => [w.id, w.name])];
+  const LISTE: [FilterId | null, string][] = [[null, 'Landschaft'], ['regierung', 'Wer regiert'], ...(lager.jahr ? [['aerger', 'Ärger über dich'] as [FilterId, string]] : []), ...WERTE.map((w): [FilterId, string] => [w.id, w.name])];
   /** Baustein „landkarte“: was auf der Karte zu sehen ist, und woher es kommt */
   const MEHR: Partial<Record<FilterId | 'landschaft', [string, string[]]>> = {
     landschaft: ['Flugzeuge: die zehn häufigsten Strecken 2010, eins je 330.000 Fluggäste im Jahr. Züge: eine Auswahl der Fernlinien von 2011, ihre Zahl ist Spielannahme.', ['k-fluege', 'k-zuege']],
-    regierung: ['Fläche und Fahne in den Farben aller Parteien, die im Land regieren. Die führende steht oben, wie in der Fahne.', ['l-regierung']],
+    regierung: ['Fläche und Fahne in den Farben aller Parteien, die im Land regieren. Die führende steht oben, wie in der Fahne.', lager.jahr ? ['l-regierung', 'l-rlp', 'l-berlin'] : ['l-regierung']],
     arbeit: ['Bänder: wer in einem anderen Land arbeitet. Morgens hin, abends zurück. Ab 20.000 Menschen, Juni 2013, frühere Zahlen sind nicht mehr abrufbar.', ['k-pendler']],
     co2: ['Kohle ist der Grund für die dunklen Länder: Standorte ab 500 MW, enge Nachbarn als eins. Wind, Solar und Atom stoßen im Betrieb kein CO₂ aus. Ein Windrad steht hier für 720 MW, ein Solarfeld für 510 MW.', ['k-kraftwerke']],
     solar: ['Ein Feld steht für 170 MW, der Platz ist ausgedacht. Dazu die Atomkraftwerke an ihrem echten Platz.', ['k-kraftwerke']],
@@ -42,6 +43,8 @@
     <p>{wert.kurz}. {wert.stand}, echte Zahlen: <a href={quelle(wert.quelle).link} target="_blank" rel="noopener noreferrer">{quelle(wert.quelle).herausgeber}</a></p>
     {#if mehr}<p>{mehr[0]} {@render links(mehr[1])}</p>{/if}
   </div>
+{:else if lager.filter === 'aerger'}
+  <div class={['legende karte', { neu: lager.neueKarte }]}><i style:background="linear-gradient(90deg, #e9e6dc, #f6dfc3, #e8743a 60%, #c8201a 62%)"></i><span>ruhig</span><span>ab 30 rot</span><p>Wie sehr deine Beschlüsse ein Land treffen. Ein rotes Land kostet die Regierung bei Abstimmungen eine Stimme. Spielannahme.</p></div>
 {:else if mehr}
   <div class="legende karte neu"><p>{mehr[0]} {@render links(mehr[1])}</p></div>
 {:else if lager.filter === 'regierung'}

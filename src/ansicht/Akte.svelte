@@ -1,8 +1,9 @@
 <script lang="ts">
   import { falle } from './falle';
-  import { lager, inhalte } from './lager.svelte';
+  import { lager } from './lager.svelte';
   import { datum, LEVEL_NAME } from './namen';
   import type { LevelId } from '../regeln/typen';
+  const inhalte = $derived(lager.inhalte);
   const k = $derived(lager.akte!);
   const TEXT: Record<LevelId | 'klima-app' | 'ton', { t: string; q: string[] }> = {
     demokratie: { t: 'Wie frei Wahlen, Gerichte und Presse sind. Grundlage ist ein Index der Forschung.', q: ['demokratie'] },

@@ -27,7 +27,7 @@ Dann http://127.0.0.1:5130 öffnen. Das Spiel lädt nichts aus dem Netz nach, Sp
 | `src/inhalte` | übrige Texte und Zahlen |
 | `src/tisch` | der Basteltisch mit three.js |
 | `src/ansicht` | Oberfläche mit Svelte |
-| `public/karte` | fertig gebaute Karte |
+| `public/karte`, `public/karte2` | fertig gebaute Karten, alt und neu |
 
 ## Wirklichkeit und Erfindung
 Echte Zahlen und Ereignisse haben im Spiel eine Quelle. Die Menschen, Gespräche und Anrufe sind erfunden, die Parteien heißen im Spiel anders und lassen sich umbenennen. Die Regeln stehen in [docs/testmonat-regeln.md](docs/testmonat-regeln.md).
@@ -35,6 +35,6 @@ Echte Zahlen und Ereignisse haben im Spiel eine Quelle. Die Menschen, Gespräche
 ## Lizenzen
 Der Programmcode steht unter der [AGPL-3.0](LICENSE). **Nicht darunter fallen** der Name des Spiels, die Fragen und Texte in `src/fragen` und `src/inhalte` und die gezeichneten Figuren: Du darfst sie hier spielen und lesen, alle weiteren Rechte bleiben vorbehalten.
 
-Karte, Schriften und Bibliotheken: [docs/lizenzen.md](docs/lizenzen.md). Die Karte in `public/karte` enthält eine aus OpenStreetMap abgeleitete Datenbank und steht dafür unter der [ODbL](https://opendatacommons.org/licenses/odbl/).
+Karte, Schriften und Bibliotheken: [docs/lizenzen.md](docs/lizenzen.md). Die Karten in `public/karte` und `public/karte2` enthalten eine aus OpenStreetMap abgeleitete Datenbank und stehen dafür unter der [ODbL](https://opendatacommons.org/licenses/odbl/).
 
 Entwickelt wird in einem anderen Repo. Hier erscheint jede Fassung als ein Commit.

@@ -164,6 +164,8 @@ try {
   await seite.goto('http://127.0.0.1:' + port + '/');
   await seite.getByRole('button', { name: 'Neues Spiel' }).waitFor({ timeout: 40000 });
   await bild('01-start');
+  // Baustein „jahr2011“: Ohne ihn sieht die Startseite aus wie vorher
+  if ((await seite.getByRole('button', { name: 'Das Jahr beginnen' }).count()) !== (mit ? 1 : 0)) fehler.push(`Das ganze Jahr ${mit ? 'fehlt auf' : 'steht trotz Schalter auf'} der Startseite`);
   await klick('Neues Spiel');
   await bild('01-rolle');
   await seite.getByRole('button', { name: /^Mensch ohne Amt/ }).click();
@@ -197,7 +199,7 @@ try {
       await seite.locator('.anruf .wahl', { hasText: 'Amt annehmen' }).click();
       await seite.waitForTimeout(stufe === 'sparsam' ? 200 : 1800);
       if (!(await seite.locator('.gebiete .an').innerText()).startsWith('Sachsen-Anhalt')) fehler.push('Nach der Zusage steht man nicht in Magdeburg');
-      if (!(await seite.locator('header .rolle').innerText()).includes('Landesregierung')) fehler.push('Das Amt steht nicht oben');
+      if (!(await seite.locator('header .rolle').innerText()).includes('Spitze der Landesregierung')) fehler.push('Das Amt steht nicht oben');
       if (!(await seite.locator('.du').innerText()).includes('Rückhalt')) fehler.push('Rückhalt fehlt oben');
       const imAmt = (await seite.locator('.zettel .z > b').allInnerTexts()).join();
       if (!imAmt.includes('Zwei Fassungen vom ersten Abend')) fehler.push('Fragen fürs Amt fehlen');
@@ -218,7 +220,7 @@ try {
       await klick('Kein Amt');
       if ((await seite.locator('.zettel .z > b').allInnerTexts()).join() === imAmt) fehler.push('Nach dem Rücktritt stehen noch die Fragen des Amts da');
       await seite.locator('.rolle > button').click();
-      await klick('Landesregierung');
+      await klick('Spitze der Landesregierung');
     }
     if (tag === 6) {
       // Rückt beim Wegtippen eine Meldung nach, die vorher nicht zu sehen war, gilt auch sie danach als gelesen
@@ -362,7 +364,8 @@ try {
     const jaAn = await seite.locator('.presse button').first().getAttribute('aria-pressed');
     if (tag > 1 && jaAn !== String((tag - 1) % 2 === 1)) fehler.push(`${schritt}: Presse-Wahl vom Vortag vergessen`);
     await klick(tag % 2 ? 'Ja' : 'Nein');
-    if (tag === 8 && (await seite.locator('header .rolle').innerText()).includes('Landesregierung')) fehler.push('Im Bund steht das Landesamt da');
+    // Mit Blick auf ganz Deutschland steht das Amt nur zusammen mit seinem Land da
+    if (tag === 8 && /^(?!In Sachsen-Anhalt)[^]*Spitze der Landesregierung/i.test((await seite.locator('header .rolle').innerText()).trim())) fehler.push('Im Bund steht das Landesamt ohne sein Land da');
     // Was zur Presse-Wahl nicht passt, lässt sich nicht einplanen
     const zu = seite.locator('.zettel .z.zu:not(.drin)'), planVoll = seite.locator('.plan .voll');
     if (await zu.count()) {
@@ -627,8 +630,8 @@ try {
       const menue = seite.getByRole('dialog', { name: 'Einstellungen und Spielstände' });
       // Speichern und wieder laden, mit Handyarbeit und Beitrag im Spielstand
       const vor = await werte();
-      await menue.locator('.platz').nth(1).getByRole('button', { name: 'Speichern' }).click();
-      await menue.locator('.platz').nth(1).getByRole('button', { name: 'Laden' }).click();
+      await menue.locator('.platz', { hasText: 'Platz 1' }).getByRole('button', { name: 'Speichern' }).click();
+      await menue.locator('.platz', { hasText: 'Platz 1' }).getByRole('button', { name: 'Laden' }).click();
       await menue.waitFor({ state: 'detached' });
       if ((await werte()) !== vor) fehler.push('Platz 1 lädt andere Werte');
       for (const n of [/^(Und jetzt der Krimi|Fernseher aus)$/, /^(An den Tisch|Auf geht’s|Weiter)$/]) {
@@ -652,7 +655,7 @@ try {
   schritt = 'Wahlabend';
   await seite.locator('.ende h1').waitFor();
   await bild('90-ende');
-  if (!(await seite.locator('.ende .amt').innerText()).includes('Landesregierung')) fehler.push('Am Wahlabend fehlt das Amt');
+  if (!(await seite.locator('.ende .amt').innerText()).includes('Spitze der Landesregierung')) fehler.push('Am Wahlabend fehlt das Amt');
   await klick('Was hast du bewirkt?');
   await bild('91-gruende');
   if (!(await seite.locator('.ende .grund').count())) fehler.push('Keine Gründe am Wahlabend');

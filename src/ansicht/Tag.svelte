@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { lager, inhalte } from './lager.svelte';
+  import { lager } from './lager.svelte';
   import { stunden } from './namen';
   import { AKKU_MATT, akkuVorschau, privatGewinn, tagesPrivat } from '../regeln/spiel';
   import { holz, papier } from './ton';
+  import Leute from './Leute.svelte';
+  const inhalte = $derived(lager.inhalte);
   /** Baustein „landkarte“: Plan und Tageslauf in einer Leiste. Die Sonne wandert über die Termine, abends der Mond */
   const z = $derived(lager.z!);
   const plant = $derived(z.phase === 'planen');
@@ -56,6 +58,7 @@
 </script>
 
 <section class={['plan', { laeuft: !plant, abends: z.phase === 'abend' }]} aria-label="Tagesplan" bind:offsetHeight={hoch}>
+  {#if lager.leute && z.phase !== 'termin'}<Leute {angebote} gewaehlt={priv} {waehle} />{/if}
   <div class="himmel" style:background={himmel}>
     <span class="weg" style:width="{wo}%"></span>
     {#each [...plaetze.map((p) => p.von), 1020, 1260] as m, i (i)}<i class={{ aus: Math.abs(stelle(m) - wo + 2) < 5 }} style:left="{stelle(m)}%">{uhr(Math.round(m))}</i>{/each}

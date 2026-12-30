@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { lager, inhalte } from './lager.svelte';
+  import { lager } from './lager.svelte';
   import { stunden } from './namen';
   import { ABEND_MINUTEN, AKKU_MATT, akkuVorschau, HANDY_ABEND, planMinuten, privatGewinn, tagesPrivat } from '../regeln/spiel';
   import { holz, papier } from './ton';
+  const inhalte = $derived(lager.inhalte);
   const z = $derived(lager.z!);
   const plant = $derived(z.phase === 'planen');
   const plan = $derived(plant ? lager.plan : z.plan);

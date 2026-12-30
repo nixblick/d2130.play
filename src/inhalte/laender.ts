@@ -26,7 +26,8 @@ const ROH: Record<string, Roh> = {
 /** Bundesregierung im ganzen Testmonat */
 export const BUND_REGIERUNG: Partei[] = ['schwarz', 'gelb'];
 export type WertId = 'arbeit' | 'armut' | 'co2' | 'solar' | 'wind';
-export type FilterId = 'regierung' | WertId;
+/** `aerger` gibt es nur im Spieljahr: wie sehr deine Beschlüsse ein Land treffen */
+export type FilterId = 'regierung' | 'aerger' | WertId;
 export interface Wert {
   id: WertId;
   name: string;
@@ -50,8 +51,9 @@ export const WERTE: Wert[] = [
 ];
 export const LAENDER = Object.keys(ROH);
 export const landWert = (land: string, w: WertId): number => ROH[land]![WERTE.findIndex((x) => x.id === w)] as number;
-/** Hamburg hatte am 20.02.2011 gewählt, am 07.03. wechselte die Regierung. */
-export const regierungEcht = (land: string, tag: string): Partei[] => (land === 'Hamburg' && tag >= '2011-03-07' ? ['rot'] : ROH[land]![5]);
+/** Wechsel im Lauf des Jahres. Baden-Württemberg entscheidet im Spiel die Wahl. Hamburg hatte am 20.02. gewählt. */
+const WECHSEL: Record<string, [string, Partei[]]> = { Hamburg: ['2011-03-07', ['rot']], 'Rheinland-Pfalz': ['2011-05-18', ['rot', 'gruen']], Berlin: ['2011-12-01', ['rot', 'schwarz']] };
+export const regierungEcht = (land: string, tag: string): Partei[] => (WECHSEL[land] && tag >= WECHSEL[land][0] ? WECHSEL[land][1] : ROH[land]![5]);
 
 const misch = (a: string, b: string, t: number) =>
   '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
@@ -63,3 +65,5 @@ export function wertFarbe(w: Wert, land: string): string {
   const [von, bis] = spanne(w);
   return misch(w.farben[0], w.farben[1], (landWert(land, w.id) - von) / (bis - von));
 }
+/** 0 bis 100, ab 30 leuchtet ein Land rot und kostet die Koalition eine Stimme */
+export const aergerFarbe = (v: number) => (v >= 30 ? '#c8201a' : v ? misch('#f6dfc3', '#e8743a', v / 30) : '#e9e6dc');

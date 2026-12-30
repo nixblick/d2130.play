@@ -1,14 +1,24 @@
 <script lang="ts">
-  import { lager, inhalte } from './lager.svelte';
-  import { ablaufend, handyRest, hatTermin, TAGE, TON_VERGIFTET, WAHL_BW } from '../regeln/spiel';
+  import { lager } from './lager.svelte';
+  import { ablaufend, handyRest, hatTermin, TON_VERGIFTET, tue } from '../regeln/spiel';
+  import { tueJahr } from '../regeln/jahr';
   import { stunden } from './namen';
   import Wirkung from './Wirkung.svelte';
+  const inhalte = $derived(lager.inhalte);
   const z = $derived(lager.z!);
   const heute = $derived(z.folgen.filter((f) => f.tag === z.tag));
-  const naechster = $derived(TAGE[z.tempo][z.tagNr + 1] ?? WAHL_BW);
-  const eilig = $derived(ablaufend(z, naechster, inhalte));
+  const eilig = $derived(ablaufend(z, lager.naechster, inhalte));
   const gehandelt = $derived(hatTermin(z));
   const rest = $derived(handyRest(z));
+  /** Genau das, was der neue Tag zeigt: Die Regeln rechnen die Nacht auf einer Kopie durch */
+  const morgen = $derived.by(() => {
+    try {
+      const a = { a: 'schlafen' as const, handyAus: lager.handyAus && !z.amHandy };
+      return (lager.jahr ? tueJahr(lager.jahr, a, inhalte) : tue(z, a, inhalte)).akku;
+    } catch {
+      return z.akku;
+    }
+  });
 </script>
 
 <section class="abend blatt" aria-label="Der Abend">
@@ -16,6 +26,7 @@
     <h2>{gehandelt ? 'Das war dein Tag' : 'Ein Tag ohne dich'}</h2>
     <button class="knopf" onclick={() => lager.tue({ a: 'schlafen', handyAus: lager.handyAus })}>Schlafen gehen</button>
   </div>
+  {#if lager.baustein('laden')}<div class="nacht"><span>Akku über Nacht</span><b>{z.akku} → {morgen}</b><i aria-hidden="true"><u style:width="{z.akku}%"></u><s style:left="{Math.min(z.akku, morgen)}%" style:width="{Math.max(0, morgen - z.akku)}%"></s></i></div>{/if}
   <button class="aus" role="switch" aria-checked={lager.handyAus} disabled={z.amHandy > 0} onclick={() => (lager.handyAus = !lager.handyAus)}>
     <span class={['hebel', { an: lager.handyAus }]}><i></i></span>
     <span><b>Handy aus für heute</b><small>{z.amHandy ? 'Zu spät, du warst schon dran' : 'Akku +10, Familie und Freunde +6'}</small></span>
@@ -42,6 +53,11 @@
   .f b { display: block; line-height: 1.25; }
   .f small { display: block; margin: 0.15rem 0; }
   .frist { color: var(--rot); font-weight: 600; margin-top: 0.4rem; }
+  .nacht { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.6rem; margin: 0.2rem 0 0.4rem; }
+  .nacht b { font-size: 1.15rem; line-height: 1; }
+  .nacht i { grid-column: 1/3; position: relative; height: 0.8rem; background: #d3d0c4; border-radius: 2px; overflow: hidden; }
+  .nacht u { position: absolute; inset: 0 auto 0 0; background: var(--privat); }
+  .nacht s { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(120deg, var(--gruen) 0 6px, #63ab7f 6px 12px); transition: width 0.3s; }
   .aus { display: flex; gap: 0.8rem; align-items: center; width: 100%; padding: 0.4rem 0; }
   .aus b, .aus small { display: block; }
   .aus small { color: var(--leise); }

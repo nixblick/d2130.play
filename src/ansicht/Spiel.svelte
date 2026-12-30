@@ -1,7 +1,10 @@
 <script lang="ts">
-  import { lager, inhalte } from './lager.svelte';
-  import { AMT_NAME, datum, FARBE_NAME, LEVEL_NAME, PARTEI_FARBE, ROLLE_NAME } from './namen';
-  import { LEVEL, RUECKHALT_KNAPP, STAERKE, tonName } from '../regeln/spiel';
+  import { lager } from './lager.svelte';
+  import { AMT_NAME, datum, FARBE_NAME, JAHR_ROLLE_NAME, LAND_NAME, LEVEL_NAME, mio, mrd, PARTEI_FARBE, ROLLE_NAME } from './namen';
+  import { blatt } from '../regeln/jahr-geld';
+  import { hatMehrheit } from '../regeln/jahr-kern';
+  import type { JahrRolle, Platz } from '../regeln/jahr-typen';
+  import { LEVEL, rolleIn, RUECKHALT_KNAPP, STAERKE, tonName } from '../regeln/spiel';
   import type { LevelId, Rolle } from '../regeln/typen';
   import Filter from './Filter.svelte';
   import Zettel from './Zettel.svelte';
@@ -17,6 +20,14 @@
   import Akte from './Akte.svelte';
   import Einstellungen from './Einstellungen.svelte';
   import Testzettel from './Testzettel.svelte';
+  import Halt from './Halt.svelte';
+  import Laden from './Laden.svelte';
+  import Haushalt from './Haushalt.svelte';
+  import Runde from './Runde.svelte';
+  import Schlussbild from './Schlussbild.svelte';
+  import Szene from './Szene.svelte';
+  import Wochen from './Wochen.svelte';
+  const inhalte = $derived(lager.inhalte);
   const z = $derived(lager.z!);
   const neu = $derived(lager.neueKarte);
   const d = $derived(datum(neu ? lager.zeit.tag : z.tag));
@@ -35,6 +46,11 @@
     if (r !== z.rolle) lager.tue({ a: 'rolle', rolle: r });
     rolleOffen = false;
   }
+  /** Ganzes Jahr: Kasse und Partner stehen oben und führen auf ihr Blatt */
+  const jahr = $derived(lager.jahr);
+  const kasse = $derived(jahr ? blatt(jahr, lager.reg) : null);
+  const PLATZ: [Platz, string, string][] = [['regierung', 'Regierungsteam', 'verhandeln und beschließen'], ['opposition', 'Opposition im Bund', 'Anträge und Druck'], ['keins', 'Kein Amt in Berlin', 'frei und ohne Akten']];
+  const bald = $derived(!!jahr?.jahr.platzSeit && Date.parse(jahr.tag) - Date.parse(jahr.jahr.platzSeit) <= 30 * 864e5);
   let rolleFeld = $state<HTMLDivElement>();
   const komma = (v: number) => (v / 10).toFixed(1).replace('.', ',');
   /** Ändert sich ein Level, steht kurz daneben, um wie viel. Die ganze Zahl allein verschweigt kleine Schritte. */
@@ -61,10 +77,12 @@
   /** Bricht die Kopfleiste um, rutscht die Landeskarte darunter mit */
   let kopf = $state(0);
   $effect(() => document.documentElement.style.setProperty('--kopf', `${kopf}px`));
-  const amtText = $derived(z.amt && z.amt !== 'frei' ? AMT_NAME[z.amt] : null);
+  const amtText = $derived(lager.amt ? AMT_NAME[lager.amt.amt] : null);
   /** Im Termin zählt, wo er stattfindet, sonst, wohin man schaut */
-  const imAmt = $derived(th ? th.gebiet === 'st' && !!amtText : !!lager.amtHier);
-  const verdeckt = $derived(lager.menue || lager.testzettel || !!lager.akte || z.phase === 'ende' || (z.phase === 'planen' && lager.sendungAn));
+  const imAmt = $derived(th ? th.gebiet === lager.amt?.land : !!lager.amtHier || (!!lager.amt && lager.blick === 'tisch'));
+  const konto = $derived(jahr?.jahr.geld.toepfe.privat?.konto ?? 0);
+  const landeskasse = $derived(jahr && lager.amt ? jahr.jahr.land[lager.amt.land].kasse : 0);
+  const verdeckt = $derived(lager.menue || lager.testzettel || !!lager.akte || !!lager.blatt || (!!lager.szene && !lager.unterwegs) || z.phase === 'ende' || (z.phase === 'planen' && lager.sendungAn));
   $effect(() => {
     lager.tisch?.halt(verdeckt && !lager.unterwegs);
     lager.zeit.pause = verdeckt;
@@ -78,12 +96,12 @@
     // Ein einzelnes Land soll auch neben Auswahl und Landeskarte frei liegen. Ganz Deutschland darf unter der Landeskarte liegen, sie geht wieder zu
     const nah = z.phase === 'planen' && lager.blick !== 'tisch';
     const links = Math.max(nah ? (r('.filter')?.right ?? 0) : 0, r('.zettel')?.right ?? 0, r('.abend')?.right ?? 0), gespraech = r('.dialog'), handy = r('.handy')?.left ?? innerWidth;
-    const rechts = gespraech && !lager.schaut ? Math.min(handy, gespraech.left) : nah ? Math.min(handy, r('section.land')?.left ?? handy) : handy, unten = Math.min(r('.plan')?.top ?? innerHeight, lager.schaut && gespraech ? gespraech.top : innerHeight);
+    const rechts = gespraech && !lager.schaut ? Math.min(handy, gespraech.left) : nah ? Math.min(handy, r('section.land')?.left ?? handy) : handy, unten = Math.min((r('.wochen') ?? r('.plan'))?.top ?? innerHeight, r('.leute')?.top ?? innerHeight, lager.schaut && gespraech ? gespraech.top : innerHeight);
     lager.tisch.setzeFrei({ l: links + 0.8 * rem, o: (r('header')?.bottom ?? 0) + 0.9 * rem, r: rechts - 0.8 * rem, u: unten - 0.7 * rem });
   }
   let fenster = $state([0, 0]);
   $effect(() => {
-    void [fenster, kopf, z.phase, lager.schaut, lager.unterwegs, lager.tisch, lager.einstellungen.schrift, lager.blick, lager.land];
+    void [fenster, kopf, z.phase, lager.schaut, lager.unterwegs, lager.zeit.sprung, lager.tisch, lager.einstellungen.schrift, lager.blick, lager.land];
     if (!neu) return;
     // Erst wenn die Leisten stehen
     const f = requestAnimationFrame(platz);
@@ -108,16 +126,27 @@
 <header class={{ eng: neu }} bind:offsetHeight={kopf}>
   {#if neu}<div class="karte uhr"><time>{uhr}</time><span><b>{d.wochentag}</b>{d.tag} 2011</span></div>
   {:else}<div class="karte"><span class="klein">{d.wochentag}, {uhr} Uhr</span><b>{d.tag} 2011</b></div>{/if}
-  <div class="karte"><span class="klein">Du bist in</span><b>{wo}</b></div>
+  {#if jahr && kasse}
+    <button class="karte geld" onclick={() => lager.oeffneGeld('privat')}><span class="klein">Dein Geld</span><b>{konto.toLocaleString('de-DE')} €</b></button>
+    {#if lager.amt}<button class="karte" onclick={() => lager.oeffneGeld()}><span class="klein">Landeskasse</span><b class={{ zuviel: landeskasse < 0 }}>{landeskasse ? mio(landeskasse, true) : 'wie geplant'}</b></button>
+    {:else}<button class="karte" onclick={() => (lager.blatt = 'haushalt')}><span class="klein">Haushalt: neue Schulden {kasse.schulden2012 === null ? '2011' : '2012'}</span>{#if jahr.jahr.haushalt === 'gescheitert'}<b class="zuviel">kein Haushalt</b>{:else}<b class={{ zuviel: kasse.ueberGrenze }}>{mrd(kasse.schulden2012 ?? kasse.schulden2011)}</b>{/if}</button>{/if}
+    <button class={['karte', { krach: jahr.jahr.weichen.krise2011 !== 'ruhe' || (lager.runde && lager.vertagt) }]} onclick={() => (lager.blatt = 'koalition')}><span class="klein">{jahr.jahr.wahltag ? 'Wahlkampf' : jahr.jahr.weichen.krise2011 !== 'ruhe' ? 'Koalition: Krach' : lager.runde && lager.vertagt ? 'Koalition: wartet auf dich' : hatMehrheit(jahr.jahr) ? 'Koalition' : 'Ohne eigene Mehrheit'}</span><span class="halte">{#each jahr.jahr.regiert as p (p)}<Halt {p} klein />{/each}</span></button>
+  {:else}<div class="karte"><span class="klein">Du bist in</span><b>{wo}</b></div>{/if}
   <div class="karte rolle" bind:this={rolleFeld}>
-    <button onclick={() => (rolleOffen = !rolleOffen)} aria-expanded={rolleOffen} disabled={z.phase !== 'planen' || !lager.zeigt('rolle')} title={z.phase === 'planen' ? '' : 'Die Rolle wechselt man morgens'}><span class="klein">{imAmt ? 'In Sachsen-Anhalt bist du' : amtText ? 'Hier bist du' : z.phase === 'planen' && lager.zeigt('rolle') ? 'Rolle wechseln' : 'Heute bist du'}</span><b>{imAmt ? amtText : ROLLE_NAME[z.rolle]}{#if lager.einstellungen.partei}<i class="punkt privat" style:background={PARTEI_FARBE[lager.einstellungen.partei]} title="Du fühlst dich nah: {lager.partei(lager.einstellungen.partei)}"></i>{/if}</b></button>
+    <button onclick={() => (rolleOffen = !rolleOffen)} aria-expanded={rolleOffen} disabled={z.phase !== 'planen' || !lager.zeigt('rolle')} title={z.phase === 'planen' ? '' : 'Die Rolle wechselt man morgens'}><span class="klein">{imAmt ? `In ${LAND_NAME[lager.amt!.land]} bist du` : amtText ? 'Hier bist du' : z.phase === 'planen' && lager.zeigt('rolle') ? 'Rolle wechseln' : 'Heute bist du'}</span><b>{imAmt ? amtText : JAHR_ROLLE_NAME[rolleIn(z, th?.gebiet ?? lager.gebiet) as JahrRolle]}{#if lager.einstellungen.partei}<i class="punkt privat" style:background={PARTEI_FARBE[lager.einstellungen.partei]} title="Du fühlst dich nah: {lager.partei(lager.einstellungen.partei)}"></i>{/if}</b></button>
     {#if rolleOffen && z.phase === 'planen'}
       <div class="wahl karte">
-        {#each ['mensch', 'gewerkschaft', 'umwelt'] as const as r (r)}<button class={{ an: r === z.rolle }} onclick={() => rolle(r)}>{ROLLE_NAME[r]}<small>{FARBE_NAME[STAERKE[r]]} wirkt stärker</small></button>{/each}
-        {#if lager.angebot}
-          <p class="klein">In Sachsen-Anhalt</p>
-          {#each lager.angebot.aemter as a (a)}<button class={{ an: a === (z.amt ?? 'frei') }} onclick={() => { if (a !== z.amt) lager.nimm(a); rolleOffen = false; }}>{AMT_NAME[a]}</button>{/each}
+        {#if jahr}
+          {#each PLATZ as [p, name, f] (p)}<button class={{ an: p === (jahr.jahr.bund ?? 'keins') }} onclick={() => { lager.setzePlatz(p); rolleOffen = false; }}>{name}<small>{f}</small></button>{/each}
+          <p class="klein">{bald ? 'Schon wieder wechseln kostet 10 Beliebtheit.' : 'Zweimal wechseln in 30 Tagen kostet 10 Beliebtheit.'}{z.amt && z.amt !== 'frei' ? ' Ein Amt in Berlin beendet dein Amt im Land.' : ''}</p>
+          <p class="klein">{jahr.jahr.bund ? 'In den Ländern bist du' : 'Und du bist'}</p>
         {/if}
+        {#each ['mensch', 'gewerkschaft', 'umwelt'] as const as r (r)}<button class={{ an: r === z.rolle }} onclick={() => rolle(r)}>{ROLLE_NAME[r]}<small>{FARBE_NAME[STAERKE[r]]} wirkt stärker</small></button>{/each}
+        {#each lager.landtage as l (l.land)}
+          {const da = $derived(lager.amt?.land === l.land ? lager.amt.amt : 'frei')}
+          <p class="klein">In {LAND_NAME[l.land]}</p>
+          {#each l.aemter as a (a)}<button class={{ an: a === da }} onclick={() => { if (a !== da && a === 'regierung' && jahr) lager.chefsache = l.land; else if (a !== da) lager.nimm(a, l.land); rolleOffen = false; }}>{AMT_NAME[a]}</button>{/each}
+        {/each}
       </div>
     {/if}
   </div>
@@ -128,7 +157,7 @@
 </div>{/if}
 {#if z.phase !== 'ende'}
   <div class="du karte" aria-label="Du">
-    {#each [['Akku', z.akku], ['Familie und Freunde', z.nah], ['Beliebtheit', z.beliebt], ...(z.amt === 'regierung' ? [['Rückhalt', z.rueckhalt] as const] : [])] as const as [n, v] (n)}
+    {#each [['Akku', lager.akku], ['Familie und Freunde', z.nah], ['Beliebtheit', z.beliebt], ...(z.amt === 'regierung' ? [['Rückhalt', z.rueckhalt] as const] : [])] as const as [n, v] (n)}
       <div><span>{n}</span><b>{v}</b><i><u style:width="{v}%" class={{ knapp: v < (n === 'Rückhalt' ? RUECKHALT_KNAPP : 25) }}></u></i></div>
     {/each}
   </div>
@@ -147,22 +176,27 @@
 {#if lager.unterwegs}
   <!-- Die Zeit läuft: nur Karte, Uhr und Leiste -->
   <button class="raffer" aria-label="Weiter" onclick={ueberspringe}></button>
+  {#if lager.zeit.sprung}<Wochen von={lager.zeit.sprung.von} bis={lager.zeit.sprung.bis} />{/if}
+  {#if lager.laedt}<Laden />{/if}
   {#if lager.zeit.gross}<div class="gross" style:opacity={lager.zeit.gross}>{d.wochentag}<small>{d.tag} 2011</small></div>{/if}
+{:else if lager.szene}
+  <Szene />
 {:else if z.phase === 'ende'}
-  <Ende />
+  {#if jahr && !jahr.jahr.zwischenbild}<Schlussbild />{:else}<Ende />{/if}
 {:else}
   {#if z.phase === 'abend'}<Abend />{:else if neu ? z.phase === 'planen' : !lager.schaut}<Zettel />{/if}
   {#if !neu && z.phase !== 'abend' && !lager.schaut}<Plan />{/if}
   {#if z.phase === 'termin' || z.phase === 'privat'}<Dialog />{/if}
   {#if (z.phase === 'planen' || z.phase === 'abend') && lager.zeigt('filter')}<Filter />{/if}
-  {#if z.phase === 'planen' && lager.sendungAn}<Sendung />{:else if z.phase === 'planen' && lager.morgen && lager.morgenblatt}<Morgen />{:else if lager.klingelt}<Anruf />{/if}
+  {#if z.phase === 'planen' && lager.sendungAn}<Sendung />{:else if z.phase === 'planen' && lager.chefsache && lager.angebot}<Anruf />{:else if z.phase === 'planen' && lager.morgen && lager.morgenblatt}<Morgen />{:else if lager.runde && !lager.vertagt}<Runde />{:else if lager.klingelt}<Anruf />{/if}
 {/if}
 {#if z.phase !== 'ende'}
-  {#if neu && (!lager.schaut || lager.unterwegs)}<Tag />{/if}
+  {#if neu && !lager.zeit.sprung && !(lager.szene && !lager.unterwegs) && (!lager.schaut || lager.unterwegs)}<Tag />{/if}
   <Handy {uhr} />
 {/if}
 {#if lager.zeigeEcht}<div class="echt">So war es wirklich</div>{/if}
 {#if z.phase !== 'ende'}<button class="zettelknopf" onclick={() => (lager.testzettel = true)}>Das nervt / Das ist gut</button>{/if}
+{#if lager.blatt}<Haushalt />{/if}
 {#if lager.akte}<Akte />{/if}
 {#if lager.menue}<Einstellungen zu={() => (lager.menue = false)} />{/if}
 {#if lager.testzettel}<Testzettel />{/if}
@@ -178,9 +212,13 @@
   .gross { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font-weight: 700; font-size: 4.6rem; line-height: 1.05; color: #fff; text-align: center; text-shadow: 0 3px 26px #041028b0; white-space: nowrap; pointer-events: none; z-index: 5; }
   .gross small { display: block; font-size: 1.9rem; font-weight: 600; }
   header b { display: block; font-size: 1.18rem; line-height: 1.2; }
+  .halte { display: flex; gap: 0.7rem; padding-top: 0.15rem; font-weight: 600; }
+  .krach { background: #ffd9c9; box-shadow: 0 2px 0 #0004, inset 0 0 0 2px var(--rot); }
+  .zuviel { color: var(--rot); }
+  button.karte:hover { background: #fff; }
   .rolle { position: relative; }
   .punkt { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-left: 0.45rem; }
-  .wahl { position: absolute; left: 0; top: calc(100% + 0.4rem); display: grid; min-width: 13rem; padding: 0.3rem; z-index: 30; }
+  .wahl { position: absolute; left: 0; top: calc(100% + 0.4rem); display: grid; min-width: 15rem; max-height: calc(100vh - 9rem); overflow: auto; scrollbar-width: thin; padding: 0.3rem; z-index: 30; }
   .wahl button { padding: 0.55rem 0.7rem; font-weight: 600; border-radius: 2px; }
   .wahl small { display: block; font-weight: 500; font-size: 0.85rem; opacity: 0.8; }
   .wahl p { border-top: 2px solid var(--holz); margin-top: 0.3rem; padding: 0.45rem 0.7rem 0.1rem; }

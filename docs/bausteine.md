@@ -5,7 +5,7 @@ Stand 28.12.2026 · Vorgabe des Auftraggebers: Der Code bleibt in Bausteinen. Wa
 **So geht es**
 - Für alle: in `src/bausteine.ts` `an` auf `false` setzen.
 - Nur für dich: Menü, Einstellungen, „Zum Ausprobieren“.
-- Bausteine ändern nur die Anzeige, nie die Regeln. Ein Spielstand gilt mit und ohne sie.
+- Bausteine ändern nur die Anzeige, nie die Regeln. Ein Spielstand gilt mit und ohne sie. `jahr2011` schaltet nur den Einstieg in ein zweites Spiel mit eigenen Spielständen.
 - `npm run verify` spielt immer beide Seiten durch, also auch alles, was abgeschaltet ist. So geht ungenutzter Code nicht kaputt.
 
 | Baustein | An | Mit | Ohne (bisher) | Vorbild | Seit |
@@ -17,7 +17,10 @@ Stand 28.12.2026 · Vorgabe des Auftraggebers: Der Code bleibt in Bausteinen. Wa
 | `einstieg` | ja | Beim ersten Spiel kommen Länder, Karte und Handy am zweiten Tag dazu, Wirklichkeit und Rollenwechsel am dritten (zügig: alles am zweiten) | Alles ist sofort da | Papers, Please: am ersten Tag eine Regel, dann jeden Tag mehr | 28.12.2026 |
 | `gerade` | ja | Die Karte hat überall denselben Maßstab, der Blick auf ganz Deutschland ist etwas steiler | Schräge Kamera, der Norden wird nach hinten kleiner | Wunsch des Auftraggebers: Schleswig-Holstein soll nicht kleiner wirken als Bayern | 28.12.2026 |
 | `farbfahnen` | ja | An jedem Fähnchen ein Streifen je Regierungspartei, in Berlin die des Bundes. Nach einer Wahl wechselt er | Schilder ohne Farbe, die drei Stofffahnen nur in der Farbe der ersten Partei | Wunsch des Auftraggebers | 28.12.2026 |
-| `adenauerbus` | ja | Vom 14.04. bis 25.10.2011 fährt der Adenauer-Bus nach festem Fahrplan über die Landschaftskarte, im Dunkeln mit Scheinwerfern, festgesetzt mit Blaulicht. Antippen zeigt, wohin er will. Nur bei eingeschalteter `landkarte`, nicht in der „Wirklichkeit“ und nicht an stillen Tagen | Kein Bus auf der Karte | Wunsch des Auftraggebers, `adenauer-bus.md` | 28.12.2026 |
+| `adenauerbus` | ja | Vom 14.04. bis 25.10.2011 fährt der Adenauer-Bus nach festem Fahrplan über die Landschaftskarte, im Dunkeln mit Scheinwerfern, festgesetzt mit Blaulicht. Antippen zeigt, wohin er will. Im Spieljahr schreibt die Fahrerin dazu neunmal ins Handy (`src/inhalte/buspost.ts`), ohne jede Wirkung. Nur bei eingeschalteter `landkarte`, nicht in der „Wirklichkeit“ und nicht an stillen Tagen | Kein Bus auf der Karte, keine Post von der Fahrerin und keine Fragen zum Bus | Wunsch des Auftraggebers, `adenauer-bus.md` | 28.12.2026 |
+| `jahr2011` | ja | Auf der Startseite stehen zwei Spiele: „Das ganze Jahr 2011“ (im Bund mitregieren oder Opposition machen, Haushalt, Steuern, Subventionen, Koalition bis zum Bruch und zur Neuwahl) und der Testmonat. Jedes sichert auf seinen eigenen Platz | Startseite wie vorher, nur der Testmonat. Ein Spielstand des Jahres lässt sich trotzdem aus einer Datei laden | Wunsch des Auftraggebers, `jahr-2011-bau.md` | 28.12.2026 |
+| `leute` | ja | Mama, Oma, Schatz, die Kleine und Freunde stehen mit Namen auf der Tagesleiste. Wer heute etwas mit dir vorhat, winkt und sagt es, ein Klick verabredet euch. Sie sehen dir an, wenn ihr euch zu selten trefft, und schlafen nachts. Umbenennen in den Einstellungen. Nur mit `landkarte` | Nach einer Antwort stehen neun namenlose Figuren im Kreis um den Ort | Wunsch des Auftraggebers | 30.12.2026 |
+| `laden` | ja | Nachts füllt sich ein großer Akku langsam bis zum Wert am Morgen, auch oben und am Handy. Abends steht schon da, bis wohin | Der Akku springt am Morgen auf den neuen Wert | Rückmeldung eines Testers, d2130.play Nr. 5 | 30.12.2026 |
 
 **Neuer Baustein:** Eintrag in `src/bausteine.ts`, im Code `lager.baustein('name')` abfragen, den alten Weg stehen lassen, Zeile hier ergänzen, Probe im Browserlauf für beide Seiten.
 

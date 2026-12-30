@@ -1,9 +1,9 @@
 <script lang="ts">
   import { falle } from './falle';
   import { BAUSTEINE, type Baustein } from '../bausteine';
-  import { lager, inhalte } from './lager.svelte';
-  import { AMT_HINWEIS, datum, NAHE_PARTEIEN, NAMEN, NAMEN_ART, ROLLE_NAME, type NameId } from './namen';
-  import { alsDatei, PLAETZE, pruefe } from './speicher';
+  import { lager } from './lager.svelte';
+  import { AMT_HINWEIS, datum, NAHE_PARTEIEN, NAMEN, NAMEN_ART, JAHR_ROLLE_NAME, type NameId } from './namen';
+  import { alsDatei, istJahrProtokoll, liesStand, PLAETZE, VON_SELBST } from './speicher';
   let { zu }: { zu: () => void } = $props();
   const e = $derived(lager.einstellungen);
   let sicher = $state<string | null>(null);
@@ -14,7 +14,7 @@
     const s = stand(p);
     if (!s) return;
     try {
-      lager.setze(pruefe(JSON.stringify(s.protokoll), inhalte), s);
+      lager.setze(liesStand(JSON.stringify(s.protokoll)), s);
       zu();
     } catch (x) {
       lager.sage((x as Error).message);
@@ -33,7 +33,7 @@
     datei.value = '';
     if (!f) return;
     try {
-      lager.setze(pruefe(f.size > 500_000 ? 'x'.repeat(500_001) : await f.text(), inhalte));
+      lager.setze(liesStand(f.size > 1_000_000 ? 'x'.repeat(1_000_001) : await f.text()));
       zu();
     } catch (x) {
       lager.sage((x as Error).message);
@@ -48,16 +48,16 @@
       <section>
         <h2>Spielstände</h2>
         <p class="klein">Nach jeder Handlung wird automatisch gespeichert. Alles bleibt auf diesem Rechner.</p>
-        {#each ['auto', ...PLAETZE] as p (p)}
+        {#each [...lager.baustein('jahr2011') ? [VON_SELBST.jahr] : [], VON_SELBST.testmonat, ...PLAETZE] as p (p)}
           {const s = $derived(stand(p))}
           <div class="platz">
-            <span><b>{p === 'auto' ? 'Automatisch' : `Platz ${p}`}</b><small class="klein">{s ? `${datum(s.tag).tag} 2011, ${ROLLE_NAME[s.protokoll.rolle]}` : 'leer'}</small></span>
-            {#if lager.z && p !== 'auto'}<button class="knopf hell" onclick={() => speichere(p)}>{sicher === p ? 'Überschreiben?' : 'Speichern'}</button>{/if}
+            <span><b>{p === 'auto' ? (lager.baustein('jahr2011') ? 'Testmonat, automatisch' : 'Automatisch') : p === 'jahr-auto' ? 'Das ganze Jahr, automatisch' : `Platz ${p}`}</b><small class="klein">{s ? `${datum(s.tag).tag} 2011, ${JAHR_ROLLE_NAME[s.protokoll.rolle]}${!p.endsWith('auto') && lager.baustein('jahr2011') ? (istJahrProtokoll(s.protokoll) ? ', das ganze Jahr' : ', Testmonat') : ''}` : 'leer'}</small></span>
+            {#if lager.z && !p.endsWith('auto')}<button class="knopf hell" onclick={() => speichere(p)}>{sicher === p ? 'Überschreiben?' : 'Speichern'}</button>{/if}
             <button class="knopf hell" disabled={!s} onclick={() => lade(p)}>Laden</button>
           </div>
         {/each}
         <div class="reihe">
-          {#if lager.protokoll}<button class="knopf hell" onclick={() => alsDatei('spielstand-d2130.json', JSON.stringify(lager.protokoll))}>Als Datei</button>{/if}
+          {#if lager.protokoll}<button class="knopf hell" onclick={() => alsDatei(lager.jahr ? 'spielstand-d2130-jahr.json' : 'spielstand-d2130.json', JSON.stringify(lager.protokoll))}>Als Datei</button>{/if}
           <button class="knopf hell" onclick={() => datei.click()}>Aus Datei laden</button>
           <input type="file" accept="application/json,.json" hidden bind:this={datei} onchange={ausDatei} />
         </div>
@@ -99,7 +99,8 @@
   .platz small { display: block; }
   .platz .knopf { padding: 0.4rem 0.8rem; font-size: 0.93rem; }
   .reihe { display: flex; gap: 0.6rem; margin-top: 0.9rem; }
-  .ende { border-top: 2px solid var(--holz); padding-top: 1.1rem; }
+  /* Bleibt am unteren Rand stehen, auch wenn das Blatt länger ist als das Fenster */
+  .ende { position: sticky; bottom: 0; z-index: 1; background: var(--papier); border-top: 2px solid var(--holz); padding: 0.9rem 0; }
   section > label { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0; }
   select, .namen input { background: #fff; border: 2px solid #cfc8b4; border-radius: 3px; padding: 0.35rem 0.5rem; }
   .namen { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 0.8rem; margin-top: 0.4rem; }

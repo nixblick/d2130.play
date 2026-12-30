@@ -1,20 +1,35 @@
 <script lang="ts">
-  import { lager, inhalte } from './lager.svelte';
+  import { lager } from './lager.svelte';
   import { FARBE_HEX, FARBE_NAME } from './namen';
-  import { AKKU_MATT, gemischt, gesperrt, pfeile, privatGewinn, sichtbar, verschiebung, wirklich } from '../regeln/spiel';
+  import { AKKU_MATT, istStill, gemischt, gesperrt, pfeile, privatGewinn, sichtbar, verschiebung, wirklich } from '../regeln/spiel';
   import Figur from './Figur.svelte';
+  import Person from './Person.svelte';
+  import { launeVon, WER_WILL } from './leute';
   import Wirkung from './Wirkung.svelte';
+  import Effekt from './Effekt.svelte';
+  import { ausLetzte, leer, probe, roteLinien } from './vorschau';
+  import { gesperrtJahr } from '../regeln/jahr';
+  import { aktiv } from '../regeln/jahr-geld';
   import { nurDu } from './nurDu';
+  import type { Antwort } from '../regeln/typen';
   import { glocke, papier } from './ton';
+  const inhalte = $derived(lager.inhalte);
   const z = $derived(lager.z!);
   const t = $derived(z.phase === 'termin' ? inhalte.themen.find((x) => x.id === z.plan[z.stelle])! : null);
   const p = $derived(z.phase === 'privat' ? inhalte.privat.find((x) => x.id === z.privatHeute)! : null);
+  const wer = $derived(p ? WER_WILL[p.id]?.[0] : undefined);
   const gewinn = $derived(p ? privatGewinn(p, z.presseAbend) : null);
   const antworten = $derived(z.runde && t ? gemischt(t.id, sichtbar(z, z.runde)).map((a) => {
     const w = wirklich(z, a.w, t.farbe, t.id);
-    return { a, zu: gesperrt(z, a), w: lager.baustein('danach') ? nurDu(verschiebung(z, w)) : { ...pfeile(w), mehr: verschiebung(z, w) } };
+    const j = lager.jahr, zu = j ? gesperrtJahr(z, a, inhalte) : gesperrt(z, a);
+    // Geld, Partner und Gruppen zeigt das Spieljahr vorher: Wer beschließt, hat die Zahlen vor sich. An stillen Tagen rechnet niemand vor
+    const e = j && a.w.jahr && !zu && !istStill(z.tag) ? probe(j, { a: 'antwort', wahl: a.id }) : null;
+    return { a, zu, e: e && !leer(e) ? e : null, rot: j && !zu ? roteLinien(z.runde!.zweite ? z.antworten[t.id]! : t.id, a) : [], w: lager.baustein('danach') ? nurDu(verschiebung(z, w)) : { ...pfeile(w), mehr: verschiebung(z, w) } };
   }) : []);
+  /** Steht zu einem der Posten schon etwas auf dem Blatt, ist die Zahl daneben kleiner als im Text der Antwort */
+  const schonDran = (a: Antwort) => [...(a.w.jahr?.subvention ?? []), ...(a.w.jahr?.steuer ?? [])].some((s) => aktiv(lager.jahr!.jahr, s.id));
   const folge = $derived(z.phase === 'termin' && !z.runde ? z.folgen.at(-1)! : null);
+  const gewirkt = $derived(folge && lager.jahr && !istStill(z.tag) ? ausLetzte(lager.jahr) : null);
   let blatt = $state<HTMLDivElement>();
 
   function antworte(id: string) {
@@ -22,7 +37,7 @@
     lager.tue({ a: 'antwort', wahl: id });
     if (!lager.z!.runde && t) {
       glocke();
-      lager.tisch?.stelleFiguren(t.ort, 9, FARBE_HEX[t.farbe]);
+      if (!lager.leute) lager.tisch?.stelleFiguren(t.ort, 9, FARBE_HEX[t.farbe]);
     }
   }
   const weiter = () => lager.tue({ a: 'weiter' });
@@ -46,7 +61,7 @@
     sichte();
   });
   function taste(e: KeyboardEvent) {
-    if (e.repeat || lager.menue || lager.akte || lager.testzettel || (e.target instanceof Element && e.target.closest('input, select, textarea'))) return;
+    if (e.repeat || lager.davor || (e.target instanceof Element && e.target.closest('input, select, textarea'))) return;
     // Eingabe oder Leertaste blättert weiter, außer ein Knopf oder Link ist gerade selbst dran
     if ((e.key === 'Enter' || e.key === ' ') && !z.runde && !(e.target instanceof Element && e.target.closest('button, a, summary'))) {
       e.preventDefault();
@@ -73,19 +88,22 @@
         <p class="satz">{lager.text(z.runde.satz)}</p>
         {#if z.presseHeute && z.runde.presse}<p class="ruf"><b>Die Reporterin:</b> {lager.text(z.runde.presse)}</p>{/if}
         {#if z.akku < AKKU_MATT}<p class="leer">Dein Akku ist fast leer. Alles, was du sagst, wirkt nur halb.</p>{/if}
-        {#each antworten as { a, zu, w } (a.id)}
-          <button class="antwort" disabled={!!zu} onclick={() => antworte(a.id)}>
+        {#each antworten as { a, zu, w, e, rot } (a.id)}
+          <button class="antwort" data-id={a.id} disabled={!!zu} onclick={() => antworte(a.id)}>
             <b>{lager.text(a.t)}</b>{#if a.spart}<em>{a.spart / 60} Std eher Feierabend</em>{/if}
-            <small>{zu ?? lager.text(a.f)}</small>
+            <small>{lager.text(zu ?? a.f)}</small>
             {#if !zu}<Wirkung {...w} />{/if}
+            {#each rot as p (p)}<strong>Rote Linie: {lager.text(lager.reg.partner.find((x) => x.id === p)!.name)}. {lager.jahr!.jahr.regiert.includes(p) ? 'Das gibt sofort Krach.' : 'Hilft dir danach zwei Monate nicht.'}</strong>{/each}
+            {#if e}<div class="jahr"><Effekt {e} zeile level={false} />{#if schonDran(a)}<p>Gerechnet ist nur, was zu deinen früheren Beschlüssen dazukommt.</p>{/if}</div>{/if}
           </button>
         {/each}
-        {#if lager.baustein('danach') && z.tagNr === 0}<p class="klein">An den Antworten steht nur, was sie dich selbst kosten oder dir bringen. Was sie im Land bewirken, siehst du danach.</p>{/if}
+        {#if lager.baustein('danach') && z.tagNr === 0}<p class="klein">{lager.jahr ? 'An den Antworten stehen Geld, Parteien und Gruppen und was sie dich selbst kosten. Was sie sonst im Land bewirken, siehst du danach.' : 'An den Antworten steht nur, was sie dich selbst kosten oder dir bringen. Was sie im Land bewirken, siehst du danach.'}</p>{/if}
         <!-- Nur fürs Auge und die Maus: Mit Tab und Vorlesen erreicht man die Antworten ohnehin -->
         {#if unten}<button class="mehr" tabindex="-1" aria-hidden="true" onclick={() => blatt?.scrollTo(0, blatt.scrollHeight)}>{unten === 1 ? 'Noch eine Antwort' : `Noch ${unten} Antworten`} weiter unten ▼</button>{/if}
       {:else if folge}
         <p class="satz">{lager.text(folge.rueckblick)}.</p>
-        {#if folge.echt}<p class="echt">Kurs wie in echt. Es ändert sich nichts.</p>
+        {#if gewirkt}<div class="kasse"><Effekt e={gewirkt} level={false} zeile /></div>{/if}
+        {#if folge.echt && !gewirkt}<p class="echt">Kurs wie in echt. Es ändert sich nichts.</p>
         {:else}<div class="folgen"><Wirkung gut={folge.gut} schlecht={folge.schlecht} mehr={folge.mehr} /></div>{/if}
         {#if t.hintergrund}
           <div class="wahr"><b>Was wirklich geschah</b> {lager.text(t.hintergrund.geschehen)}
@@ -96,7 +114,8 @@
       {/if}
     </div>
   {:else if p}
-    <div class="links privat"><div class="fig"><Figur name={p.id} farbe="#7a4a86" /></div><b>Feierabend</b><small>{p.std} Std</small></div>
+    <div class="links privat"><div class="fig">{#if lager.leute}<Person wer={wer ?? 'schatz'} laune={z.presseAbend ? launeVon(z.nah) : 'froh'} winkt={!!wer && !z.presseAbend} schlaeft={!wer} />{:else}<Figur name={p.id} farbe="#7a4a86" />{/if}</div>
+      {#if lager.leute && wer}<b>{lager.name(wer)}</b><small>Feierabend, {p.std} Std</small>{:else}<b>Feierabend</b><small>{p.std} Std</small>{/if}</div>
     <div class="rechts">
       <p class="satz">{p.titel}</p>
       <p class="text">{lager.text(z.presseAbend ? p.mit : p.ohne)}</p>
@@ -117,7 +136,8 @@
   /* Karte ohne Tisch: Der Ort bleibt links zu sehen, das Gespräch steht rechts daneben */
   .dunkel.neu { background: linear-gradient(90deg, #0b172a00 30%, #0b172a66 62%); }
   .seite { left: auto; right: 23.6rem; margin: 0; width: min(41rem, calc(100vw - 23.6rem - 24rem)); top: calc(var(--oben) + 0.2rem); max-height: calc(100vh - var(--oben) - var(--plan, 0px) - 2.2rem); min-height: 0; grid-template-columns: 11.5rem 1fr; box-shadow: 0 0.8rem 2.4rem #0b1a2a66; }
-  .seite .links { padding: 1.1rem 0.8rem; }
+  .seite .links { padding: 1.1rem 0.5rem; }
+  .seite .links b { font-size: 1.1rem; }
   .seite .fig { height: 10rem; }
   .seite .links p { font-size: 0.95rem; }
   .seite .rechts { padding: 1.1rem 1.2rem; }
@@ -133,7 +153,7 @@
   .schaut .folgen, .schaut .echt, .schaut .wahr { margin-bottom: 0.8rem; }
   .links { background: var(--holz); padding: 1.5rem 1.1rem; text-align: center; }
   .fig { height: 14rem; margin-bottom: 0.7rem; }
-  .links b { display: block; font-size: 1.25rem; line-height: 1.2; }
+  .links b { display: block;  font-size: 1.25rem; line-height: 1.2; }
   .links small { color: var(--leise); font-size: 0.95rem; }
   .links p { margin: 1rem 0; line-height: 1.35; }
   .art { color: #fff; font-weight: 600; font-size: 0.9rem; padding: 0.2rem 0.6rem; border-radius: 2px; }
@@ -147,6 +167,11 @@
   .antwort em { font-style: normal; font-weight: 600; }
   .antwort small { grid-column: 1/3; font-size: 0.96rem; color: var(--leise); }
   .antwort :global(.w) { grid-column: 1/3; }
+  .antwort strong, .antwort .jahr { grid-column: 1/3; }
+  .antwort strong { justify-self: start; background: var(--rot); color: #fff; font-size: 0.92rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 2px; }
+  .antwort .jahr { border-top: 2px solid var(--holz); padding-top: 0.25rem; }
+  .kasse :global(.zeile) { font-size: 1.02rem; line-height: 1.45; }
+  .kasse { background: #e6eef6; border-radius: 3px; padding: 0.7rem 0.9rem; margin-bottom: 1rem; }
   .antwort:disabled { border: 2px dashed #aaa292; background: #f1ecdd; color: #6a6558; }
   /* Schwebt am unteren Rand und nimmt keinen Platz weg, sonst würde beim Verschwinden alles springen */
   .mehr { display: block; position: sticky; bottom: 0.6rem; width: max-content; height: 2rem; margin: -2rem auto 0; padding: 0 1rem; border-radius: 1rem; background: var(--tinte); color: #fff; font-weight: 600; font-size: 0.95rem; box-shadow: 0 2px 8px #0006; }

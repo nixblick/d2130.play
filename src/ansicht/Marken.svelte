@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { inhalte, lager } from './lager.svelte';
+  import { lager } from './lager.svelte';
   import { STADT_LAND, STAEDTE } from '../tisch/orte';
   import { LEVEL_NAME, PARTEI_FARBE } from './namen';
   import { landWert, WERTE } from '../inhalte/laender';
@@ -8,6 +8,7 @@
   import Zeichen from './Zeichen.svelte';
   import Nadel from './Nadel.svelte';
   import type { Folge, LevelId, Thema } from '../regeln/typen';
+  const inhalte = $derived(lager.inhalte);
   let ebene: HTMLDivElement;
   const t = $derived(lager.tisch!);
   const ort = (n: string) => t.ort(n);
@@ -87,7 +88,7 @@
     legeNadel();
     if (t.neu && performance.now() - deckelZeit > (lager.zeit.sofort ? 0 : 400)) {
       deckelZeit = performance.now();
-      deckel = [...document.querySelectorAll('header > *, .level, .zettel, .plan, .filter, .legende, section.land, .handy, .abend, .dialog')].map((e) => e.getBoundingClientRect());
+      deckel = [...document.querySelectorAll('header > *, .level, .zettel, .plan, .wochen, .filter, .legende, section.land, .handy, .abend, .dialog')].map((e) => e.getBoundingClientRect());
     }
     const bo = t.busOrt, bp = bo ? t.aufBild(bo.x, bo.y) : null;
     const voll: [number, number, number, number][] = [], nadeln: [number, number, number, number][] = [];
@@ -108,9 +109,10 @@
         }
         for (let i = 0; i < 12 && voll.some(([a, c, d, f]) => x < a + d + 6 && x + b + 6 > a && y < c + f + 6 && y + h + 6 > c); i++) y += y > innerHeight / 2 ? -h / 3 : h / 3;
       }
-      // Steht ein Ortsschild vor dem Bus, wird sein Mast länger und es rückt darüber
+      // Steht ein Ortsschild vor dem Bus oder vor einer Nadel daneben, wird sein Mast länger und es rückt darüber
       if (stadt && t.neu) {
-        const weg = p && bo && bp && x < bp.x + bo.b && x + b > bp.x - bo.b && y < bp.y + 6 && y + h > bp.y - 20 ? y + h - bp.y + 20 : 0;
+        let weg = p && bo && bp && x < bp.x + bo.b && x + b > bp.x - bo.b && y < bp.y + 6 && y + h > bp.y - 20 ? y + h - bp.y + 20 : 0;
+        for (const [a, c, d, f] of p ? nadeln : []) if (x < a + d - 4 && x + b > a + 4 && y < c + f - 4 && y + h > c + 4) weg = Math.max(weg, y + h - c + 1);
         y -= weg;
         e.style.setProperty('--mast', `${14 + Math.round(weg)}px`);
       }

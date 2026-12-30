@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { inhalte, lager } from './lager.svelte';
+  import { lager } from './lager.svelte';
   import { AMT_NAME, LEVEL_NAME, PARTEI_FARBE, prozent } from './namen';
   import { gruende, LEVEL, LEVEL_START, RUECKHALT_KNAPP, TON_START, tonName } from '../regeln/spiel';
   import { ECHT_BW, ECHT_ST, PARTEIEN } from '../regeln/wahl';
   import type { Partei, Wahlergebnis } from '../regeln/typen';
+  const inhalte = $derived(lager.inhalte);
   const z = $derived(lager.z!);
   const quelle = (id: string) => inhalte.quellen.find((q) => q.id === id)!;
   const wahlen = $derived([
@@ -76,8 +77,10 @@
       <p>{werk.length ? werk.slice(-4).map((f) => lager.text(f.rueckblick)).join('. ') + '.' : 'Du hast alles gelassen, wie es in echt kam.'}{z.amt === 'regierung' ? ` ${HALT}` : ''}</p>
     </div>
   {/if}
-  <p class="klein schluss">Hier endet der Testmonat. Weiter geht es noch nicht.</p>
-  <div class="reihe"><button class="knopf" onclick={() => { lager.z = null; lager.protokoll = null; }}>Noch einmal, anders</button><button class="knopf hell" onclick={() => (lager.testzettel = true)}>Sag uns, was nervt</button></div>
+  {#if lager.jahr}<p class="klein schluss">Das war erst März. Der Rest des Jahres hängt daran, was in Berlin passiert.</p>
+  <div class="reihe"><button class="knopf" onclick={() => lager.tue({ a: 'weiter' })}>Weiter in den April</button></div>
+  {:else}<p class="klein schluss">Hier endet der Testmonat.{lager.baustein('jahr2011') ? ' Das ganze Jahr liegt auf der Startseite.' : ' Weiter geht es noch nicht.'}</p>
+  <div class="reihe"><button class="knopf" onclick={() => { lager.z = null; lager.protokoll = null; }}>Noch einmal, anders</button><button class="knopf hell" onclick={() => (lager.testzettel = true)}>Sag uns, was nervt</button></div>{/if}
 </section>
 
 <script module lang="ts">

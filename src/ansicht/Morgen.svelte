@@ -1,10 +1,19 @@
 <script lang="ts">
   import { falle } from './falle';
-  import { lager, inhalte } from './lager.svelte';
-  import { datum } from './namen';
+  import { lager } from './lager.svelte';
+  import { datum, satz } from './namen';
+  import { hatBild } from './szenen';
+  import { istStill } from '../regeln/spiel';
+  import { stationTag } from '../regeln/jahr-geld';
+  import Quellen from './Quellen.svelte';
+  const inhalte = $derived(lager.inhalte);
   const z = $derived(lager.z!);
   const ereignisse = $derived(inhalte.ereignisse.filter((e) => z.ereignisse.includes(e.id)));
-  const still = $derived(ereignisse.some((e) => e.still));
+  /** Im Spieljahr: was über Nacht in Politik und Straße geschah. Was ein eigenes Bild bekam, steht hier nicht noch einmal */
+  const meldungen = $derived((istStill(z.tag) ? [] : (lager.jahr?.jahr.meldungen ?? [])).filter((m) => !hatBild(m) && m.art !== 'ausschuss' && m.art !== 'drohung'));
+  const station = $derived(lager.jahr ? lager.reg.haushalt.stationen.find((s) => s.id !== 'start' && stationTag(lager.reg, z.tempo, s) === z.tag) : undefined);
+  const jahrStill = $derived(!!lager.jahr && istStill(z.tag));
+  const still = $derived(jahrStill || ereignisse.some((e) => e.still));
   const ATOM = {
     moratorium: 'Drei Monate Pause: Die sieben ältesten Reaktoren und Krümmel gehen vom Netz, danach wird geprüft. So kam es auch in Wirklichkeit.',
     aus: 'Die alten Reaktoren gehen vom Netz, und zwar für immer. Dein Einfluss hat gereicht. In Wirklichkeit war es zuerst nur eine Pause von drei Monaten.',
@@ -30,6 +39,16 @@
         <h2>{e.titel}</h2>
         <p class="t">{text(e.id, e.text)}{#if q}<a href={q.link} target="_blank" rel="noopener noreferrer" title="{q.herausgeber}: {q.titel}, {q.datum}, abgerufen {q.abruf}">Quelle</a>{/if}</p>
       {/each}
+      {#if lager.jahr && !ereignisse.length}
+        {const t = $derived(lager.reg.spieljahr.tage.find((x) => x.tag === z.tag))}
+        {const teile = $derived(t && !t.was.startsWith('Testmonat') ? lager.text(t.was).replace('Du wählst deinen Platz. ', '').split(/\. (.+)/) : null)}
+        {#if teile && lager.anders}<p class="klein">In Wirklichkeit an diesem Tag, mit der alten Regierung:</p>{/if}
+        <h2>{teile ? teile[0] : jahrStill ? 'Ein stiller Tag' : meldungen.length ? 'Über Nacht' : 'Guten Morgen'}</h2>
+        {#if teile?.[1]}<p class="t">{teile[1]}.</p>{/if}
+        {#if t?.quellen.length && !t.was.startsWith('Testmonat')}<p class="klein">Quelle: <Quellen ids={t.quellen} /></p>{/if}
+      {/if}
+      {#if station && !jahrStill}<p class="neu"><b>Haushalt heute: {satz(station.id === 'schluss' ? 'Schlussabstimmung' : station.name)}</b> {station.was_du_tust}.</p>{/if}
+      {#each meldungen as m, i (i)}<p class="m">{#if m.art === 'demo'}<b>{lager.reg.gruppen.find((g) => g.id === m.gruppe)?.name}:</b>{' '}{/if}{lager.text(m.text)}.</p>{/each}
       {#if z.liegen.length}
         <h3>Liegen geblieben</h3>
         <ul>{#each z.liegen.slice(0, 6) as l (l.thema)}<li>{lager.text(l.t)}</li>{/each}</ul>
@@ -49,6 +68,7 @@
   .t a { margin-left: 0.5rem; font-size: 0.95rem; }
   ul { margin: 0.4rem 0; padding-left: 1.2rem; font-size: 1.08rem; line-height: 1.45; }
   .neu { margin-top: 1rem; padding: 0.6rem 0.9rem; background: var(--holz); line-height: 1.4; }
+  .m { margin-top: 0.6rem; padding-left: 0.7rem; border-left: 5px solid var(--rot); font-size: 1.08rem; line-height: 1.38; }
   .knopf { margin-top: 1.4rem; }
   .still { background: #0b1117d9; }
   .still .blatt { background: #e9edf0; }

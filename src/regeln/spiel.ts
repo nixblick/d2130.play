@@ -2,6 +2,7 @@ import { antwortenFuer, stillSeit, gesperrt as grundGesperrt, kommt, presseGrund
 import type {
   Aktion, Amt, Antwort, Beitrag, Farbe, Folge, Gebiet, Inhalte, LevelId, Partei, Privat, Protokoll, Rolle, Runde, Tempo, Thema, Tonfall, Verschiebung, Wahlwerte, Wirkung, Wochenstand, Zustand,
 } from './typen';
+import { kopie } from './kopie';
 import { ECHT_BW, ECHT_ST, kappe, keinDelta, PARTEIEN, verschiebe, waehleBw, waehleSt } from './wahl';
 
 const T = (tag: string) => '2011-' + tag;
@@ -12,8 +13,9 @@ export const HANDY_ABEND = 120;
 export const HANDY_STUECK = 30;
 /** Sonntage mit Sendung. Der letzte ist der Wahlabend und hat seinen eigenen Schluss. */
 export const SONNTAGE = ['03-06', '03-13', '03-20'].map(T);
-/** Tage der Katastrophe in Japan: keine Witze, keine Beiträge */
-export const istStill = (tag: string) => tag === T('03-11') || tag === T('03-12');
+/** Katastrophe in Japan, im Spieljahr dazu die Mordserie und das Gedenken: keine Witze, keine Beiträge */
+const STILL = ['03-11', '03-12', '11-04', '11-11', '11-22'].map(T);
+export const istStill = (tag: string) => STILL.includes(tag);
 export const NAH_START = 60;
 /** Ein Termin kostet Kraft. Unter der Grenze wirken Termine nur halb. */
 export const AKKU_TERMIN = 12;
@@ -34,15 +36,18 @@ export const TAGE: Record<Tempo, string[]> = {
   normal: ['02-28', '03-07', '03-10', '03-12', '03-14', '03-18', '03-21', '03-23', '03-25'].map(T),
   zuegig: ['02-28', '03-10', '03-12', '03-18', '03-21', '03-25'].map(T),
 };
-const KRAFT: Record<Tempo, number> = { ausfuehrlich: 10, normal: 14, zuegig: 20 };
+export const KRAFT: Record<Tempo, number> = { ausfuehrlich: 10, normal: 14, zuegig: 20 };
 export const STAERKE: Record<Rolle, Farbe> = { mensch: 'soziales', gewerkschaft: 'geld', umwelt: 'energie' };
 export const MORATORIUM = T('03-14');
 export const WAHL_ST = T('03-20');
 export const WAHL_BW = T('03-27');
-/** Das Amt gibt es nur in Sachsen-Anhalt. In Berlin und Stuttgart bleibst du, wer du warst. */
+/** Im Testmonat gibt es das Amt nur in Sachsen-Anhalt. Im Spieljahr ruft ab April auch Stuttgart an, dann steht `amtGebiet` im Stand (land.ts). */
 export const AMT_GEBIET: Gebiet = 'st';
+export const amtGebiet = (z: Pick<Zustand, 'amtGebiet'>): Gebiet => z.amtGebiet ?? AMT_GEBIET;
+/** Fragen aus dem Regieren im Land, b Stuttgart und c Magdeburg. Nur bei ihnen zählt deine Chefsache */
+export const istLandfrage = (id: string) => /^[bc]\d/.test(id);
 const AMT_ROLLE: Partial<Record<Amt, string>> = { regierung: 'landesregierung', opposition: 'landesopposition', beratung: 'landesberatung' };
-const AEMTER: Amt[] = ['regierung', 'opposition', 'beratung', 'frei'];
+export const AEMTER: Amt[] = ['regierung', 'opposition', 'beratung', 'frei'];
 /** Rückhalt der Koalition: Beginn, Grenze für eigene Beschlüsse und Erholung über Nacht. Spielannahme. */
 export const RUECKHALT_START = 50;
 export const RUECKHALT_KNAPP = 30;
@@ -68,6 +73,12 @@ export function anfang(p: Protokoll, inhalte: Inhalte): Zustand {
   };
 }
 
+/** Gibt das Amt im Land ab. Der Rückhalt der dortigen Koalition zählt dann nicht mehr. */
+export function legeAmtAb(z: Zustand) {
+  if (z.amt) z.amt = 'frei';
+  z.rueckhalt = RUECKHALT_START;
+}
+
 const finde = <X extends { id: string }>(liste: X[], id: string): X => {
   const t = liste.find((x) => x.id === id);
   if (!t) throw new Error('Unbekannte Kennung: ' + id);
@@ -76,8 +87,9 @@ const finde = <X extends { id: string }>(liste: X[], id: string): X => {
 export const thema = (inhalte: Inhalte, id: string): Thema => finde(inhalte.themen, id);
 export const privat = (inhalte: Inhalte, id: string): Privat => finde(inhalte.privat, id);
 
-/** In welcher Rolle du in einem Gebiet sprichst: mit Amt in Sachsen-Anhalt im Amt, sonst in deiner eigenen. */
-export const rolleIn = (z: Pick<Zustand, 'rolle' | 'amt'>, gebiet?: Gebiet): string => (gebiet === AMT_GEBIET && z.amt && AMT_ROLLE[z.amt]) || z.rolle;
+/** In welcher Rolle du in einem Gebiet sprichst: mit Amt im Land dort im Amt, im Spieljahr mit Platz im Bund in Berlin, sonst in deiner eigenen. */
+export const rolleIn = (z: Pick<Zustand, 'rolle' | 'amt' | 'amtGebiet' | 'jahr'>, gebiet?: Gebiet): string =>
+  (gebiet === amtGebiet(z) && z.amt && AMT_ROLLE[z.amt]) || (gebiet === 'bund' && z.jahr?.bund && `bundes${z.jahr.bund}`) || z.rolle;
 
 /**
  * Wer ruft nach der Wahl an, und was darfst du sagen? Regiert deine Partei mit, geht es um ein Amt, sitzt sie nur im
@@ -99,7 +111,7 @@ export function weichen(z: Zustand): Record<string, string> {
   const wer = (w: Zustand['wahlSt']) => PARTEIEN.filter((p) => w!.regierung.includes(p)).join('_') || 'offen';
   return {
     ...(z.atomAntwort && { atom: z.atomAntwort === 'moratorium' ? 'pause' : z.atomAntwort }),
-    ...(z.wahlSt && { st2011: wer(z.wahlSt) }), ...(z.wahlBw && { bw2011: wer(z.wahlBw) }),
+    ...(z.wahlSt && { st2011: wer(z.wahlSt) }), ...(z.wahlBw && { bw2011: wer(z.wahlBw) }), ...z.jahr?.weichen,
   };
 }
 const verzeichnis = new WeakMap<Inhalte, Map<string, Inhalte['fragen'][number]>>();
@@ -172,7 +184,8 @@ export function gesperrtAlsNachricht(z: Zustand, a: Antwort): string | null {
 
 /** Grund, warum eine Antwort gerade nicht geht, sonst null. */
 export function gesperrt(z: Zustand, a: Antwort): string | null {
-  if (a.w.art === 'kompromiss' && z.ton >= TON_VERGIFTET) return 'Der Ton ist vergiftet, einen Kompromiss will gerade niemand';
+  // Im Spieljahr sperrt der Ton an stillen Tagen nichts: Beim Gedenken stehen alle zusammen
+  if (a.w.art === 'kompromiss' && z.ton >= TON_VERGIFTET && !(z.jahr && istStill(z.tag))) return 'Der Ton ist vergiftet, einen Kompromiss will gerade niemand';
   // Den echten Kurs trägt die Koalition immer, sonst gäbe es Gespräche ohne Ausweg
   if (a.beschluss && !a.echt && z.rueckhalt < RUECKHALT_KNAPP) return `Dafür fehlt dir der Rückhalt der Koalition: ${z.rueckhalt}, nötig sind ${RUECKHALT_KNAPP}`;
   return grundGesperrt(a, lage(z));
@@ -190,14 +203,14 @@ export function gemischt<A extends { id: string }>(frage: string, liste: readonl
   return [...liste].sort((a, b) => platz(a.id) - platz(b.id) || (a.id < b.id ? -1 : 1));
 }
 
-const rundeGanz = (v: number, zaehler: number, nenner: number) => Math.sign(v) * Math.floor((Math.abs(v) * zaehler) / nenner + 0.5);
+export const rundeGanz = (v: number, zaehler: number, nenner: number) => Math.sign(v) * Math.floor((Math.abs(v) * zaehler) / nenner + 0.5);
 
 /** Was eine Antwort wirklich bewirkt, mit Tempo, Presse, Rolle und Akku. */
 export function wirklich(z: Zustand, w: Wirkung, farbe?: Farbe, id = ''): Wirkung {
   let zaehler = KRAFT[z.tempo];
   // Beim zweiten Mal zieht dasselbe Gespräch nur halb, danach ein Viertel, ein Achtel
   let nenner = 10 * 2 ** Math.min(3, z.male[id] ?? 0);
-  if (farbe && STAERKE[z.rolle] === farbe) {
+  if (farbe && (STAERKE[z.rolle] === farbe || (z.amt === 'regierung' && z.jahr && istLandfrage(id) && amtGebiet(z) === (id.startsWith('b') ? 'bw' : 'st') && z.jahr.land[amtGebiet(z) as 'bw' | 'st'].ressort === farbe))) {
     zaehler *= 5;
     nenner *= 4;
   }
@@ -232,7 +245,7 @@ export function alsNachricht(z: Zustand, roh: Wirkung, farbe: Farbe, id = ''): W
   return { ...w, level: drittel(w.level), bw: drittel(w.bw), st: drittel(w.st), atom: rundeGanz(w.atom!, 1, 3), koalition: rundeGanz(w.koalition!, 1, 3), nachahmer: 0, akku: 0, presse: 0, rueckhalt: rundeGanz(w.rueckhalt!, 1, 3), ton: rundeGanz(w.ton!, 1, 3) };
 }
 
-const grenze = (v: number, bis: number) => Math.max(0, Math.min(bis, v));
+export const grenze = (v: number, bis: number) => Math.max(0, Math.min(bis, v));
 
 const wende = (z: Zustand, roh: Wirkung, farbe?: Farbe, id?: string) => trageEin(z, wirklich(z, roh, farbe, id));
 function trageEin(z: Zustand, w: Wirkung) {
@@ -318,7 +331,7 @@ function starte(z: Zustand, inhalte: Inhalte) {
 }
 
 /** Liegengebliebenes wächst an: Jedes weitere Mal wirkt es stärker, höchstens dreifach. `mal` in Dritteln. */
-function bleibtLiegen(z: Zustand, t: Thema, mal: number) {
+export function bleibtLiegen(z: Zustand, t: Thema, mal: number) {
   const druck = (z.druck[t.id] = (z.druck[t.id] ?? 0) + 1);
   const faktor = mal * Math.min(3, druck);
   const vielfach = (o: Record<string, number> = {}) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, rundeGanz(v, faktor, 3)]));
@@ -346,7 +359,7 @@ function rechneLiegengebliebenes(z: Zustand, naechster: string, inhalte: Inhalte
   for (const t of verstrichen) bleibtLiegen(z, t, 4);
 }
 
-const wochenstand = (z: Zustand): Wochenstand => ({
+export const wochenstand = (z: Zustand): Wochenstand => ({
   level: { ...z.level }, beliebt: z.beliebt, ton: z.ton,
   bw: z.wahlBw?.werte ?? verschiebe(ECHT_BW, z.bw), st: z.wahlSt?.werte ?? verschiebe(ECHT_ST, z.st),
 });
@@ -375,12 +388,13 @@ function tonUeberNacht(z: Zustand) {
   if (z.ton >= TON_VERGIFTET && !z.wahlSt) z.st.braun = kappe(z.st.braun + rundeGanz(2, KRAFT[z.tempo], 10));
 }
 
-function naechsterTag(z: Zustand, inhalte: Inhalte, handyAus: boolean) {
+/** `ziel` ist im Testmonat der nächste Spieltag, sonst der Wahlabend. Das Spieljahr gibt seinen eigenen Kalender mit. */
+export function naechsterTag(z: Zustand, inhalte: Inhalte, handyAus: boolean, ziel = TAGE[z.tempo][z.tagNr + 1] ?? WAHL_BW) {
   const alt = z.tag;
   tonUeberNacht(z);
-  rechneLiegengebliebenes(z, TAGE[z.tempo][z.tagNr + 1] ?? WAHL_BW, inhalte);
+  rechneLiegengebliebenes(z, ziel, inhalte);
   z.tagNr++;
-  z.tag = TAGE[z.tempo][z.tagNr] ?? WAHL_BW;
+  z.tag = ziel;
   // Handy aus lädt Kraft und Familie. Wer Familie und Freunde verliert, schläft schlechter.
   z.nah = grenze(z.nah + (handyAus ? 6 : 0) - 3, 100);
   z.akku = grenze(z.akku + (z.nah < 40 ? 10 : 20) + (handyAus ? 10 : 0), 100);
@@ -423,7 +437,7 @@ function amHandy(z: Zustand) {
 
 /** Die einzige Stelle, an der sich das Spiel ändert. Gibt einen neuen Zustand zurück. */
 export function tue(alt: Zustand, a: Aktion, inhalte: Inhalte): Zustand {
-  const z = structuredClone(alt);
+  const z = kopie(alt);
   const falsch = (warum: string): never => {
     throw new Error(`${a.a}: ${warum}`);
   };
@@ -435,6 +449,7 @@ export function tue(alt: Zustand, a: Aktion, inhalte: Inhalte): Zustand {
       return z;
     case 'amt':
       if (!AEMTER.includes(a.amt)) falsch('Dieses Amt gibt es nicht');
+      if (a.gebiet) falsch('Dieses Amt gibt es nur im ganzen Jahr');
       if (!z.wahlSt) falsch('Vor der Wahl ruft niemand an');
       if (z.phase !== 'planen') falsch('Ämter nimmt man morgens an, bevor der Tag beginnt');
       z.amt = a.amt;
@@ -549,7 +564,7 @@ export const teil = (z: Zustand) => (z.phase === 'planen' ? 0 : z.phase === 'ter
 export function nachrichten(z: Zustand, inhalte: Inhalte) {
   return inhalte.nachrichten.filter(
     (n) =>
-      z.tag >= T(n.ab) && z.tag <= T(n.bis) && n.teil <= teil(z) &&
-      (!n.wenn || z.merkmale.includes(n.wenn)) && (!n.amt || (!!z.amt && n.amt.includes(z.amt))) && (!n.nicht || !z.merkmale.includes(n.nicht)),
+      z.tag >= T(n.ab) && z.tag <= T(n.bis) && n.teil <= teil(z) && (!n.tempo || n.tempo.includes(z.tempo)) &&
+      (!n.wenn || z.merkmale.includes(n.wenn)) && (!n.amt || (!!z.amt && n.amt.includes(z.amt) && n.gebiet === z.amtGebiet)) && (!n.nicht || !z.merkmale.includes(n.nicht)),
   );
 }

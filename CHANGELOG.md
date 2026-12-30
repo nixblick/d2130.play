@@ -1,10 +1,47 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- **Regieren im Land ist spielbar:** auf der Startseite „Sachsen-Anhalt regieren“ und „Baden-Württemberg regieren“, im laufenden Jahr per Anruf. Blatt „Land“ mit Rückhalt, Landeskasse, Chefsache, Reglern für jeden Posten und dem, woran man gemessen wird. Volksabstimmung und Rauswurf haben ein eigenes Bild, das Schlussbild beginnt mit dem Land
+- **Regler für den Haushalt**, Bund und Land, Vorschau vor dem Beschluss. Bei Subventionen und Steuern an jeder Zeile „Weg damit“, bis zu fünf Posten in einer Vorlage
+- **Dein Geld:** Gehalt, Verbands-, Partei- und Stiftungskasse mit Dauerauftrag, dazu die App „Geld“ und Nachrichten der Bank
+- **Deine Leute** (Baustein `leute`): Mama, Oma, Schatz, die Kleine und Freunde stehen mit Namen und eigenem Gesicht auf der Tagesleiste, winken, sprechen und schlafen. Der Kreis namenloser Figuren ist weg
+- Nachts lädt der Akku sichtbar bis zum Zielwert (Baustein `laden`, d2130.play Nr. 5), abends steht er schon da
+- Nach der Prüfung durch Antigravity: keine Vorteile mehr durch Ämterwechsel am selben Tag, kein Geld für kurze Rollenwechsel, keine Beschlüsse nach der letzten Haushaltsrunde
+- Vorschau und Beschluss stimmen für jeden Posten überein, auch vor den Eckwerten. Gehalt vom Monatsersten geht im Handy nicht mehr verloren
+- Der Browserlauf spielt das Jahr in drei Verläufen zugleich und regiert zusätzlich ein Land: Gehalt verteilen, Zuschuss streichen, beschließen, bis Silvester
+- Regieren im Land, Regeln: in Magdeburg ab 21. März, in Stuttgart ab 14. April, jeweils bis Silvester. Eigene Kasse, eigener Rückhalt, Chefsache, Rauswurf, Volksabstimmung über den Bahnhof. Auch als Direktstart
+- Regler im Haushalt, Regeln: Bund, Baden-Württemberg und Sachsen-Anhalt. Subventionen und Steuern lassen sich direkt vom Blatt streichen, wer nicht regiert, macht Druck oder stellt Anträge
+- Geld lenken, Regeln: Gehalt, Verbandskasse, Parteikasse und Stiftung mit Dauerauftrag, Marken und Pannen
+- Fragen 0.10.0 übernommen
+- Die öffentliche README nennt auch die neue Karte bei den Lizenzen
 - Regel: Gezeigt wird nur noch auf der öffentlichen Seite, jede fertige Änderung geht ohne Rückfrage online
 - Entschieden: Der Adenauer-Bus kommt schon 2011, als Gast aus der Zukunft
 - Konzept und Bild für den Adenauer-Bus, mit echten Vorlagen und Quellen (`docs/adenauer-bus.md`)
 - Entschieden: Kohlekraftwerke kommen mit auf die CO₂-Karte, das Modell dafür ist fertig
+- Abnahme des Spieljahrs, vier ganze Jahre im Browser gespielt. Behoben, je Fehler ein Test (Regeln in `test/jahr-abnahme.test.ts`, Anzeige in `test/jahr-bilder.test.ts`, ohne Browser gerendert):
+  - Druck ohne Amt wirkt: Die Regierung gibt ab 12 statt ab 20 nach, je Station höchstens zweimal. Damit übernimmt sie in 119 von 120 Zufallsspielen ohne Regierungsamt etwas, vorher in 39. Antworten und Haushaltsblatt zeigen, wie weit der Druck reicht
+  - Es gibt keinen leeren Spieltag mehr, wenn in der Nacht davor ein Krach endet
+  - Der Umgangston kühlt über Wochen ab und sperrt an stillen Tagen nichts mehr
+  - Ein Protest steht nicht mehr doppelt da, Länder ärgern sich nicht mehr über mehr Geld, „Kitas statt Betreuungsgeld“ überschreitet die rote Linie des Südens
+  - Gesperrte Antworten zeigen keine Platzhalter wie `{gelb}` mehr, Meldungen vertragen Parteinamen in der Mehrzahl
+  - Auf dem Blatt steht der Beschluss statt des Szenentitels. Das Schlussbild nennt, was auf einen Haushalt wartet, und fragt auch ohne Amt, was die Regierung übernommen hat
+  - Nach einem Regierungswechsel sind die Schlagzeilen von 2011 als Wirklichkeit gekennzeichnet, ohne Haushalt steht oben „kein Haushalt“, ohne Mehrheit „Ohne eigene Mehrheit“
+  - Ist ein Gebiet leer, führt ein Knopf dorthin, wo Fragen warten. Vor stillen Tagen zeigt der Sprung weder Kasse noch Umfrage
+- Spieljahr: Einfluss auf Partner vergeht mit 4 statt 3 je Woche, die Koalition bricht in 44 % der Zufallsspiele. Spieljahre aus älteren Zwischenständen dieses Zweigs, nie veröffentlicht, lassen sich nicht immer laden: Von 90 Probeständen gingen 76, die übrigen lehnt das Spiel mit einer Meldung ab. Der Testmonat rechnet unverändert, seine alten Stände laden weiter
+- Fragen 0.9.0 übernommen
+- Was dem Spieljahr nach der Abnahme noch fehlt, steht in `docs/jahr-2011-bau.md`: Knappheit, Landesamt ohne Fragen nach dem 25.03., dünne Tage
+- Der Browserlauf sucht in jedem Bild nach Platzhaltern und prüft, dass der Bus an stillen Tagen fehlt
+- Das ganze Jahr 2011 ist spielbar (Baustein `jahr2011`, jetzt an): Startseite mit zwei Spielen, Haushaltsblatt mit Subventionen und Steuern samt Vorschau, Koalition, Abstimmungen, Sprung über Wochen, Forderungen am Morgen, Schlussbilder, Nachrichten der Gruppen und der Busfahrerin
+- Zwischen zwei Spieltagen laufen Wochen sichtbar über die Karte, mit dem, was in ihnen geschah
+- Die Karte zeigt auf Wunsch den Ärger in den Ländern und leuchtet nach einer Antwort dort auf, wo sie trifft
+- Ortsschilder weichen auch Stecknadeln aus, die daneben stehen
+- Karte „Wer regiert“ kennt die Wechsel in Rheinland-Pfalz (18.05.) und Berlin (01.12.)
+- Der Browserlauf spielt das ganze Jahr zweimal: auf dem echten Kurs und bis zu Bruch und Neuwahl
+- Das ganze Jahr 2011 als Regelwerk, noch ohne Oberfläche: Spieltage in drei Tempi mit Sprüngen, Platz in Regierung oder Opposition, Haushaltsblatt, Subventionen, Steuern, Gruppen, Partner, Zusagen, Abstimmungen, Krach bis Neuwahl. Wer alles wie in echt entscheidet, bekommt das echte 2011 auf die Zahl genau (`src/regeln/jahr*.ts`)
+- Spieljahr: alle acht Ausgänge vom echten Verlauf bis zur Neuwahl sind erreichbar und liefern ein Schlussbild. Geprüft mit 200 Zufallsspielen im Regierungsteam, die Koalition bricht dabei in 45 %
+- Spieljahr: Behutsam kürzen lohnt sich jetzt so gut wie behalten. Vorher verlor man damit immer (Zahlen vorher und nachher in `docs/jahr-2011-bau.md`)
+- Baustein `jahr2011`, noch aus: Er schaltet später den Einstieg in das ganze Jahr
+- Fragen 0.8.1 übernommen. Der Testmonat behält seinen eigenen Bestand, 30 eingefrorene Spielstände von vorher laden und rechnen unverändert
 - Die neue Karte ist im Spiel, der Tisch ist weg (Baustein `landkarte`, abschaltbar): flächentreu, mit Nachbarländern und Meer, Deutschland so groß, wie Fenster und Leisten es zulassen
 - Man merkt, dass Zeit vergeht: eine laufende Uhr mit Datum, eine Tagesleiste mit Sonne und Mond statt des Plans, Raffer zwischen den Terminen, Lichter am Abend, Datumswechsel in der Nacht. Klick oder Taste überspringt den Raffer. An stillen Tagen ohne Zeitraffer der Wolken und ohne großes Datum. Regeln und Spielstände sind unverändert
 - Karte zeigt: Züge und Flüge nur in der Landschaft, Pendler bei Arbeitslosigkeit, Parteifarben in Fahne und Fläche, Windräder nur bei Wind, Solarfelder nur bei Solar, Atom bei beiden. Auf der CO₂-Karte stehen alle drei und dazu die Kohlekraftwerke ab 500 MW, die im März 2011 liefen. Quellen stehen in der Legende

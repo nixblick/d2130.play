@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { inhalte, lager } from './lager.svelte';
+  import { lager } from './lager.svelte';
   import { AMT_HINWEIS } from './namen';
   import { falle } from './falle';
   import { aufbau } from './aufbau';
   import { bildschirmfoto } from './bildschirmfoto';
   import { DIENST, issueLink, REPO, schicke } from './rueckmeldung';
   import { alsDatei } from './speicher';
+  const inhalte = $derived(lager.inhalte);
   let art = $state<'Das nervt' | 'Das ist gut'>('Das nervt');
   let text = $state('');
   let mitBild = $state(true);

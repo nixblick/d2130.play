@@ -1,4 +1,5 @@
 import type { Frage, Presse } from '../fragen/logik.js';
+import type { Jahr, JahrRegister, JahrWirkung, LandWirkung } from './jahr-typen';
 /** Der Vertrag zwischen Regeln, Inhalten und Ansicht. Alle Zahlen sind ganze Zahlen (Zehntel oder Prozent). */
 export type Rolle = 'mensch' | 'gewerkschaft' | 'umwelt';
 /** Nach der Wahl in Sachsen-Anhalt bietet dir jemand ein Amt an. Es gilt nur dort, sonst bleibst du in deiner Rolle. */
@@ -6,6 +7,8 @@ export type Amt = 'regierung' | 'opposition' | 'beratung' | 'frei';
 export type Tempo = 'zuegig' | 'normal' | 'ausfuehrlich';
 export type Farbe = 'energie' | 'verkehr' | 'soziales' | 'geld' | 'wahl';
 export type Gebiet = 'bund' | 'bw' | 'st';
+/** Deine Chefsache in einer Landesregierung. Dort wirken deine Entscheidungen stärker */
+export type Ressort = Exclude<Farbe, 'wahl'>;
 export type LevelId = 'demokratie' | 'luft' | 'klima' | 'wohlstand' | 'zusammenhalt' | 'finanzen';
 /** Parteien heißen im Code nach ihrer Farbe. Die Namen stehen in den Einstellungen. */
 export type Partei = 'schwarz' | 'rot' | 'gruen' | 'gelb' | 'dunkelrot' | 'braun' | 'andere';
@@ -34,6 +37,10 @@ export interface Wirkung {
   /** wird aus `art` gerechnet: plus macht den Ton rauer */
   ton?: number;
   merke?: string[];
+  /** nur im Spieljahr: Geld, Partner, Gruppen, Länder. Rechnet jahr.ts, der Testmonat kennt es nicht */
+  jahr?: JahrWirkung;
+  /** nur im Spieljahr: Landeskasse und Volksabstimmung. Rechnet land.ts */
+  land?: LandWirkung;
 }
 
 export interface Antwort {
@@ -135,6 +142,10 @@ export interface Nachricht {
   nicht?: string;
   /** nur, wer eins dieser Ämter hat */
   amt?: Amt[];
+  /** wo dieses Amt liegt, sonst in Sachsen-Anhalt */
+  gebiet?: 'bw';
+  /** nur in diesen Tempi, sonst in allen */
+  tempo?: Tempo[];
   antworten?: { t: string; r: string; w?: Wirkung }[];
 }
 
@@ -170,12 +181,14 @@ export interface Inhalte {
   nachrichten: Nachricht[];
   ereignisse: Ereignis[];
   quellen: Quelle[];
+  /** Register des Spieljahrs, fehlt im Testmonat */
+  jahr?: JahrRegister;
 }
 
 export type Aktion =
   | { a: 'rolle'; rolle: Rolle }
   /** Antwort auf den Anruf nach der Wahl. „frei“ ist auch der Rücktritt */
-  | { a: 'amt'; amt: Amt }
+  | { a: 'amt'; amt: Amt; /** Fehlt es, ist Sachsen-Anhalt gemeint, wie in allen älteren Ständen */ gebiet?: 'bw'; ressort?: Ressort }
   | { a: 'beginne'; termine: string[]; privat: string | null; presse: boolean; /** Kommt die Presse auch zum Privaten mit? Fehlt in älteren Ständen, dann gilt `presse`. */ presseAbend?: boolean }
   /** Kennung der Antwort */
   | { a: 'antwort'; wahl: string }
@@ -259,6 +272,8 @@ export interface Zustand {
   rolle: Rolle;
   /** null: noch hat niemand gefragt, oder du hast noch nicht geantwortet */
   amt: Amt | null;
+  /** nur im Spieljahr: Das Amt liegt in Stuttgart. Fehlt es, liegt es in Magdeburg */
+  amtGebiet?: 'bw';
   /** Rückhalt der Koalition, 0 bis 100 */
   rueckhalt: number;
   tempo: Tempo;
@@ -319,4 +334,6 @@ export interface Zustand {
   atomAntwort: AtomAntwort | null;
   wahlSt: Wahlergebnis | null;
   wahlBw: Wahlergebnis | null;
+  /** nur im Spieljahr 2011 */
+  jahr?: Jahr;
 }

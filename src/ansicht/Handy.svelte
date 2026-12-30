@@ -1,18 +1,25 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { lager, inhalte } from './lager.svelte';
+  import { lager } from './lager.svelte';
   import { datum, PARTEI_FARBE } from './namen';
-  import { gemischt, alsNachricht, GEBIETE, gespraech, gesperrtAlsNachricht, handyRest, HANDY_STUECK, istStill, LEVEL_START, nachholbar, nachrichten, pfeile, sichtbar, tagesBeitraege, verschiebung } from '../regeln/spiel';
+  import { gemischt, alsNachricht, GEBIETE, gespraech, gesperrtAlsNachricht, handyRest, HANDY_STUECK, istStill, LEVEL_START, nachholbar, pfeile, sichtbar, tagesBeitraege, verschiebung } from '../regeln/spiel';
   import { ECHT_BW, ECHT_ST, PARTEIEN, verschiebe } from '../regeln/wahl';
+  import { handypost } from './handypost';
+  import { probe } from './vorschau';
+  import { anrufeHeute, gesperrtAlsNachrichtJahr, umfrageHeute } from '../regeln/jahr';
+  import { aktiv, stationTag } from '../regeln/jahr-geld';
+  import { hebelText, STATION } from './hebel';
   import type { Nachricht } from '../regeln/typen';
   import type { Blick } from '../tisch/tisch';
   import { nurDu } from './nurDu';
   import Wirkung from './Wirkung.svelte';
   import { brummt } from './ton';
+  const inhalte = $derived(lager.inhalte);
   let { uhr }: { uhr: string } = $props();
-  type App = 'nachrichten' | 'springen' | 'kalender' | 'schlagzeilen' | 'kurzvideos' | 'umfragen' | 'notizen' | 'klima';
+  type App = 'geld' | 'nachrichten' | 'springen' | 'kalender' | 'schlagzeilen' | 'kurzvideos' | 'umfragen' | 'notizen' | 'klima';
   const APPS: [App, string, string, string][] = [
     ['nachrichten', 'Nachrichten', '#2f7d4f', 'M4 5h20v14H12l-5 5v-5H4z'],
+    ['geld', 'Geld', '#7a5a35', 'M4 8h20v14H4zM4 12h20M17 17h4'],
     ['springen', 'Springen', '#b0402c', 'M14 25s8-8 8-14a8 8 0 1 0-16 0c0 6 8 14 8 14zM14 8v6M11 11h6'],
     ['kalender', 'Kalender', '#b36f0c', 'M4 7h20v17H4zM4 12h20M9 4v5M19 4v5'],
     ['schlagzeilen', 'Schlagzeilen', '#5a6470', 'M4 5h20v18H4zM8 10h12M8 14h12M8 18h7'],
@@ -22,18 +29,28 @@
     ['klima', 'Klima', '#1f6f7a', 'M11 16V6a3 3 0 0 1 6 0v10a5 5 0 1 1-6 0zM14 10v9'],
   ];
   const z = $derived(lager.z!);
-  const d = $derived(datum(z.tag));
+  // Solange der Abend noch nachklingt, steht im Handy derselbe Tag wie oben
+  const d = $derived(datum(lager.neueKarte ? lager.zeit.tag : z.tag));
   const still = $derived(istStill(z.tag));
   let app = $state<App | null>(null);
   let wackelt = $state(false);
 
   /** Am allerersten Tag gibt es nur Nachrichten, der Rest kommt mit den Apps */
   const erlaubt = (n: Nachricht) => n.app === 'nachrichten' || lager.zeigt('handy');
-  const da = $derived(nachrichten(z, inhalte).filter((n) => lager.da.includes(n.id) && erlaubt(n)).sort((a, b) => lager.da.indexOf(b.id) - lager.da.indexOf(a.id)));
-  const offen = $derived(nachrichten(z, inhalte).filter((n) => !lager.da.includes(n.id) && erlaubt(n) && (lager.zeigt('handy') || z.phase !== 'planen')));
+  const post = $derived(handypost(z, inhalte, lager.baustein('adenauerbus')));
+  const da = $derived(post.filter((n) => lager.da.includes(n.id) && erlaubt(n)).sort((a, b) => lager.da.indexOf(b.id) - lager.da.indexOf(a.id)));
+  const offen = $derived(post.filter((n) => !lager.da.includes(n.id) && erlaubt(n) && (lager.zeigt('handy') || z.phase !== 'planen')));
   /** Auf dem Startbildschirm steht nur, was noch niemand angetippt hat */
   const ungelesen = $derived(da.filter((n) => !lager.gelesen.includes(n.id)));
-  const neu = (a: App) => ungelesen.filter((n) => n.app === a).length;
+  const neu = (a: App) => ungelesen.filter((n) => n.app === a).length + (a === 'nachrichten' ? anrufe.length : 0);
+  /** Spieljahr: Wen dein Beschluss trifft, der ruft am nächsten Morgen an */
+  const anrufe = $derived(lager.jahr ? anrufeHeute(lager.jahr, inhalte) : []);
+  const REDE = { erklaeren: ['Erklären, warum', 'Einverstanden ist man nicht. Aber man hat dir zugehört.'], nachbessern: ['Nachbessern', 'Der Schnitt ist jetzt kleiner. Die Ersparnis auch.'], auflegen: ['Auflegen', 'Aufgelegt. Das spricht sich herum.'] } as const;
+  function sprich(x: (typeof anrufe)[number], wahl: keyof typeof REDE) {
+    if (lager.tue({ a: 'anruf', posten: x.posten, wahl })) lager.gesprochen[x.posten] = [x.wer, REDE[wahl][1]];
+  }
+  /** Was im Haushalt als Nächstes ansteht */
+  const naechste = $derived(lager.jahr ? lager.reg.haushalt.stationen.filter((s) => s.id !== 'start' && s.id !== 'abschluss' && stationTag(lager.reg, z.tempo, s) >= z.tag).slice(0, 5) : []);
 
   // Meldungen trudeln nacheinander ein. Es verfällt keine, wer langsam liest, verpasst nichts.
   $effect(() => {
@@ -107,17 +124,18 @@
 </script>
 
 {#snippet meldung(n: Nachricht, kurz: boolean)}
-  <b>{lager.text(n.von)}</b><span class={{ kurz }}>{lager.text(n.text)}</span>
+  <b>{lager.text(n.von)}</b><span class={{ kurz }}>{lager.text(n.text)}</span>{#if n.id.startsWith('bus-') && !kurz}<em>Spielannahme: Den Bus gibt es erst seit 2025.</em>{/if}
 {/snippet}
 
 <aside class={['handy', { wackelt: wackelt && !lager.einstellungen.wenigerBewegung }]} aria-label="Handy">
   <div class="schirm" {@attach daneben}>
     {#if z.phase === 'abend' && lager.handyAus}<div class="dunkel">{still ? 'Aus.' : 'Aus. Die Welt dreht sich weiter, man hat es überprüft.'}</div>{:else}
-    <div class="stand"><span>{uhr}</span><span>Akku {z.akku} %</span></div>
+    <div class="stand"><span>{uhr}</span><span>Akku {lager.akku} %</span></div>
     {#if !app}
       <div class="uhr">{uhr}</div>
       <div class="dat">{d.wochentag}, {d.tag}</div>
       <div class="neue" aria-live="polite">
+        {#each anrufe.slice(0, 1) as x (x.posten)}<button class="n" onclick={() => (app = 'nachrichten')}><b>Verpasster Anruf</b><span>{x.wer}</span></button>{/each}
         {#each ungelesen.slice(0, 2) as n (n.id)}
           <button class="n" onclick={() => oeffne(n)}>{@render meldung(n, true)}</button>
         {/each}
@@ -125,9 +143,9 @@
       <div class="unten">
         {#if lager.zeigt('handy')}<button class="thermo" onclick={() => (app = 'klima')}><span>Erderwärmung</span><b>+0,9 °C</b><i><u style:left="30%"></u></i></button>{/if}
         <div class="apps">
-          {#each APPS.filter(([id]) => id === 'nachrichten' || lager.zeigt('handy')) as [id, name, farbe, pfad] (id)}
+          {#each APPS.filter(([id]) => (id === 'geld' ? !!lager.jahr && !still : id === 'nachrichten' || lager.zeigt('handy'))) as [id, name, farbe, pfad] (id)}
             {const k = $derived(neu(id))}
-            <button onclick={() => (app = id)} aria-label={k ? `${name}, ${k} neu` : name}>
+            <button onclick={() => (id === 'geld' ? lager.oeffneGeld('privat') : (app = id))} aria-label={k ? `${name}, ${k} neu` : name}>
               <i style:background={farbe}><svg viewBox="0 0 28 28" aria-hidden="true"><path d={pfad} /></svg>{#if k}<u>{k}</u>{/if}</i>{name}
             </button>
           {/each}
@@ -140,6 +158,15 @@
           {#if app === 'nachrichten'}
             <p class="hinweis">Antworten kostet keine Arbeitszeit. Gelesenes verschwindet beim Antippen.</p>
             <label class="ruhe"><input type="checkbox" bind:checked={lager.ruhe} /> Nicht stören</label>
+          {/if}
+          {#if app === 'nachrichten'}
+            {#each Object.entries(lager.gesprochen) as [id, [wer, wie]] (id)}<div class="n voll"><b>{wer}</b><span>{wie}</span></div>{/each}
+            {#each anrufe as x (x.posten)}
+              {const v = $derived(aktiv(lager.jahr!.jahr, x.posten))}
+              <div class="n voll anruf"><b>{x.wer}</b><span>ruft an wegen: {v ? `${lager.text(v.name)}, ${hebelText(v).toLowerCase()}` : 'deinem Beschluss'}. „Haben Sie das zu Ende gedacht?“</span>
+                <div class="wahl">{#each Object.entries(REDE) as [w, [t]] (w)}{#if w !== 'nachbessern' || probe(lager.jahr!, { a: 'anruf', posten: x.posten, wahl: 'nachbessern' })}<button onclick={() => sprich(x, w as 'erklaeren')}>{t}{#if w === 'erklaeren'}<small>Akku −3</small>{/if}</button>{/if}{/each}</div>
+              </div>
+            {/each}
           {/if}
           {#if app === 'kurzvideos'}
             <div class="n voll post"><b>Selbst etwas posten</b>
@@ -155,6 +182,7 @@
             {#if fertig(n)}
               <button id="m-{n.id}" class={['n voll', { film: app === 'kurzvideos' }]} onclick={() => lager.raeumeWeg([n.id])}>
                 {@render meldung(n, false)}
+                {#if n.id.startsWith('geld-')}<em>Verteilen: App „Geld“</em>{/if}
                 {#if n.antworten && w !== undefined}<span class="ich">{lager.text(n.antworten[w]!.t)}</span><span>{lager.text(n.antworten[w]!.r)}</span>{/if}
               </button>
             {:else}
@@ -163,7 +191,7 @@
                 <div class="wahl">{#each n.antworten! as a, i (a.t)}<button onclick={() => antworte(n, i)}>{lager.text(a.t)}</button>{/each}</div>
               </div>
             {/if}
-          {:else}<p class="hinweis">{alt.length ? 'Alles gelesen.' : 'Noch nichts da. Das bleibt nicht so.'}</p>{/each}
+          {:else}{#if app !== 'nachrichten' || !(anrufe.length + Object.keys(lager.gesprochen).length)}<p class="hinweis">{alt.length ? 'Alles gelesen.' : 'Noch nichts da. Das bleibt nicht so.'}</p>{/if}{/each}
           {#if app === 'nachrichten' && liegt.length}
             <h3 class="liegt">Liegen geblieben, noch {rest} Min am Handy</h3>
             {#if rest >= HANDY_STUECK}
@@ -175,8 +203,8 @@
                   {#if faden === t.id}
                     <p>{lager.text(gespraech(z, inhalte, t.id).satz)}</p>
                     <div class="wahl">{#each gemischt(t.id, sichtbar(z, t)) as a (a.id)}
-                      {const zu = $derived(gesperrtAlsNachricht(z, a))}{const w = $derived(alsNachricht(z, a.w, t.farbe, t.id))}
-                      <button disabled={!!zu} onclick={() => lager.tue({ a: 'nachholen', id: t.id, wahl: a.id })}>{lager.text(a.t)}{#if zu}<small>{zu}</small>{:else}<Wirkung {...lager.baustein('danach') ? nurDu(verschiebung(z, w)) : { ...pfeile(w), mehr: verschiebung(z, w) }} />{/if}</button>
+                      {const zu = $derived(lager.jahr ? gesperrtAlsNachrichtJahr(z, a, inhalte) : gesperrtAlsNachricht(z, a))}{const w = $derived(alsNachricht(z, a.w, t.farbe, t.id))}
+                      <button disabled={!!zu} onclick={() => lager.tue({ a: 'nachholen', id: t.id, wahl: a.id })}>{lager.text(a.t)}{#if zu}<small>{lager.text(zu)}</small>{:else}<Wirkung {...lager.baustein('danach') ? nurDu(verschiebung(z, w)) : { ...pfeile(w), mehr: verschiebung(z, w) }} />{/if}</button>
                     {/each}</div>
                   {/if}
                 </div>
@@ -189,8 +217,14 @@
           {#each ZIELE as [b, name] (b)}<button class={['n ziel', { an: lager.blick === b }]} onclick={() => lager.springe(b)}><b>{name}</b>{#if b !== 'tisch'}<span>es regiert: {lager.partei(lager.fuehrt(b))}</span>{/if}</button>{/each}
         {:else if app === 'kalender'}
           {#each z.plan as id, i (id)}{const t = $derived(inhalte.themen.find((x) => x.id === id)!)}<div class="n voll"><b>Heute, {['Vormittag', 'Mittag', 'Nachmittag'][i]}</b><span>{lager.text(t.titel)}, {t.ort}</span></div>{/each}
-          {#each TERMINE.filter((t) => t[0] >= z.tag) as t (t[0])}<div class="n voll"><b>{t[1]}</b><span>{t[2]}</span></div>{/each}
+          {#each naechste as s (s.id)}<div class="n voll"><b>{datum(s.tag).tag}</b><span>{STATION[s.id]![0]}</span></div>{/each}
+          {#each TERMINE.filter((t) => t[0] >= z.tag && !(lager.jahr && t[0] === '2011-03-11')) as t (t[0])}<div class="n voll"><b>{t[1]}</b><span>{t[2]}</span></div>{/each}
         {:else if app === 'umfragen'}
+          {#if lager.jahr}
+            {const u = $derived(umfrageHeute(lager.jahr, inhalte))}
+            <div class="n voll"><b>Bundestag</b><span>wenn jetzt Wahl wäre, mit deinem Einfluss</span>
+              {#each PARTEIEN.filter((p) => u[p] > 0 && p !== 'andere') as p (p)}<div class={['balken', { mein: p === lager.einstellungen.partei }]}><span>{lager.partei(p)}</span><i><u style:width="{u[p] / 4.5}%" style:background={PARTEI_FARBE[p]}></u></i><b>{Math.round(u[p] / 10)}</b></div>{/each}</div>
+          {/if}
           {#each umfragen as u (u.g)}
             <div class="n voll"><b>{GEBIETE[u.g]}</b><span>{u.fertig ? 'Ergebnis der Wahl' : 'Umfrage, auf ganze Prozent gerundet'}</span>
               {#each PARTEIEN.filter((p) => u.w[p] > 0 && p !== 'andere') as p (p)}
@@ -201,7 +235,7 @@
           {#each [...z.folgen].reverse() as f (f.thema + f.tag)}<div class="n voll"><b>{datum(f.tag).kurz} {lager.text(f.titel)}</b><span>{lager.text(f.rueckblick)}</span></div>
           {:else}<p class="hinweis">Hier steht, was du getan hast. Bis jetzt: nichts.</p>{/each}
         {:else}
-          <div class="n voll"><b>Welt-Thermometer</b><span class="gross">+0,9 °C</span><span>gegenüber 1850 bis 1900. Vier Wochen ändern daran nichts.</span></div>
+          <div class="n voll"><b>Welt-Thermometer</b><span class="gross">+0,9 °C</span><span>gegenüber 1850 bis 1900. {lager.jahr ? 'Ein Jahr ändert' : 'Vier Wochen ändern'} daran nichts.</span></div>
           <div class="n voll"><b>CO₂ je Kopf in Deutschland</b><span class="gross">{komma(tonnen)} t</span><span>In echt 10,0 Tonnen, weltweit 4,9.</span></div>
           <div class="n voll"><b>Nachahmer</b><span class="gross">{z.nachahmer}</span><span>Was bei dir klappt, machen andere Länder nach. Erst das bewegt das Thermometer.</span></div>
           <button class="n ziel nebenbei" onclick={() => (lager.akte = 'klima-app')}><b>Woher kommen die Zahlen?</b></button>
@@ -223,6 +257,8 @@
   .n { display: block; width: 100%; background: #fffffff2; color: var(--tinte); border-radius: 0.75rem; padding: 0.5rem 0.7rem; margin-bottom: 0.45rem; font-size: 0.95rem; line-height: 1.25; }
   .n b, .n > span { display: block; }
   .n b { font-weight: 600; }
+  .n em { display: block; font-style: normal; font-size: 0.82rem; color: var(--leise); margin-top: 0.2rem; }
+  .anruf { border-left: 0.4rem solid #d08a1d; }
   .n .kurz { display: -webkit-box; line-clamp: 3; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .thermo { display: grid; grid-template-columns: 1fr auto; width: 100%; background: #0007; border-radius: 0.75rem; padding: 0.4rem 0.7rem 0.6rem; font-size: 0.93rem; margin-bottom: 0.7rem; }
   .thermo i { grid-column: 1/3; height: 0.5rem; border-radius: 4px; margin-top: 0.3rem; position: relative; background: linear-gradient(90deg, #4f9fc4, #e8c55a 45%, #d8541c 75%, #7d1010); }

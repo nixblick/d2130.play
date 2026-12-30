@@ -10,5 +10,5 @@ export default defineConfig({
   base: './',
   build: { chunkSizeWarningLimit: 1200 },
   // Mehr Zeit als üblich, weil der Browsertest gleichzeitig läuft
-  test: { include: ['test/**/*.test.ts', 'export/*.test.mjs'], testTimeout: 90_000 },
+  test: { include: ['test/**/*.test.ts', 'export/*.test.mjs'], testTimeout: 240_000 },
 });

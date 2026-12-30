@@ -24,7 +24,8 @@ export function soll(z: Zustand, inhalte: Inhalte): { minute: number; grenze: nu
   return { minute: 1080, grenze: 1080 };
 }
 
-type Art = 'tag' | 'weg' | 'nacht' | 'still';
+type Art = 'tag' | 'weg' | 'nacht' | 'still' | 'sprung';
+export const tagePlus = (tag: string, n: number) => new Date(Date.parse(tag + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 interface Raffer { von: number; bis: number; vonTag: string; bisTag: string; art: Art; t: number; dauer: number }
 
 export class Zeit {
@@ -35,6 +36,10 @@ export class Zeit {
   unterwegs = $state(false);
   /** Großes Datum in der Mitte, 0 bis 1 */
   gross = $state(0);
+  /** Wie weit der Raffer ist, 0 bis 1. Danach lädt der Akku */
+  anteil = $state(1);
+  /** Sprung über Wochen: von wo bis wo gerade gerafft wird */
+  sprung = $state.raw<{ von: string; bis: string } | null>(null);
   /** Hält die Uhr an, etwa solange das Menü offen ist */
   pause = false;
   /** Nur für den Browserlauf: friert die Uhr ein */
@@ -63,7 +68,7 @@ export class Zeit {
   }
   /** Eine Minute je anderthalb Sekunden */
   private ticke() {
-    if (this.r || this.pause || this.haelt || document.hidden || !this.wo || this.minute >= this.grenze) return;
+    if (this.r || this.pause || this.haelt || globalThis.document?.hidden || !this.wo || this.minute >= this.grenze) return;
     this.minute = Math.floor(this.minute) + 1;
     this.lauf += 1 / 60;
     this.zeige();
@@ -82,6 +87,7 @@ export class Zeit {
       this.setze(270, z.tag);
       this.starte(minute, z.tag, 'nacht', 3.4);
     } else if (!vorher) this.setze(minute, z.tag);
+    else if (z.jahr?.sprung && z.jahr.sprung.bis === z.tag && this.tag < z.tag) this.starte(minute, z.tag, 'sprung', Math.min(8, 3.5 + (nummer(z.tag) - nummer(this.tag)) * 0.09));
     else if (z.tag !== this.tag) this.starte(minute, z.tag, still ? 'still' : 'nacht', still ? 2.2 : 4.4);
     else if (z.phase === 'termin' && !z.runde) this.starte(minute, z.tag, 'tag', still ? 1.2 : 2.2);
     else if (z.phase === 'abend' && vorher.phase === 'abend') this.starte(minute, z.tag, 'tag', 0.9);
@@ -96,6 +102,8 @@ export class Zeit {
   private setze(minute: number, tag: string) {
     this.r = null;
     this.unterwegs = false;
+    this.sprung = null;
+    this.anteil = 1;
     this.gross = 0;
     this.minute = minute;
     this.tag = tag;
@@ -109,6 +117,8 @@ export class Zeit {
     this.r = { von: this.minute, bis, vonTag: this.tag, bisTag, art, t: 0, dauer };
     // Nach einer Antwort läuft die Zeit nur im Hintergrund weiter, gelesen werden kann sofort
     this.unterwegs = art !== 'tag';
+    this.sprung = art === 'sprung' ? { von: this.tag, bis: bisTag } : null;
+    this.anteil = 0;
     this.letzte = performance.now();
     cancelAnimationFrame(this.bild);
     this.bild = requestAnimationFrame((t) => this.schritt(t));
@@ -118,11 +128,27 @@ export class Zeit {
   fertig() {
     if (this.r) this.setze(this.r.bis, this.r.bisTag);
   }
+  /**
+   * Wochen im Raffer: Das Datum läuft Tag für Tag, die Sonne zieht dabei nur dreimal vorbei. Bei jedem Tag flackerte die Karte.
+   * Die Jahreszeit im Licht folgt dem Datum.
+   */
+  private springeWochen(r: Raffer, _t: number) {
+    const s = sanft(r.t), tage = nummer(r.bisTag) - nummer(r.vonTag), weg = 3 * TAG - r.von + r.bis;
+    this.tag = tagePlus(r.vonTag, Math.min(tage, Math.floor(s * tage)));
+    this.minute = (r.von + weg * s) % TAG;
+    this.lauf += 0.02;
+    this.zeige();
+    if (r.t === 1) return this.setze(r.bis, r.bisTag);
+    this.bild = requestAnimationFrame((x) => this.schritt(x));
+  }
   private schritt(t: number) {
     const r = this.r;
     if (!r) return;
     r.t = Math.min(1, r.t + Math.min(0.1, (t - this.letzte) / 1000) / r.dauer);
     this.letzte = t;
+    // Kurz vor dem Wecker ist er voll, damit man den Wert noch lesen kann
+    this.anteil = Math.min(1, sanft(r.t) / 0.9);
+    if (r.art === 'sprung') return this.springeWochen(r, t);
     // Liegen Tage dazwischen, wird es trotzdem nur einmal Nacht: kein Flackern
     const jetzt = r.von + this.weite(r.von, r.bis, r.vonTag, r.bisTag) * sanft(r.t), vorher = this.minute + (this.tag === r.vonTag ? 0 : TAG), neu = r.vonTag !== r.bisTag && jetzt >= TAG;
     // An stillen Tagen ziehen die Wolken nicht im Zeitraffer

@@ -2,12 +2,19 @@ export type Presse = 'nur_mit' | 'nur_ohne';
 export interface Wirkung {
   werte?: Record<string, number>; wahl?: Record<string, Record<string, number>>;
   atom?: number; koalition?: number; nachahmer?: number; presse?: number; akku?: number; familie?: number; beliebt?: number; rueckhalt?: number;
+  // Nur im Spieljahr 2011, siehe docs/format.md
+  abweichler?: number; partner?: Record<string, number>; gruppen?: Record<string, number>; laender?: Record<string, number>; druck?: Record<string, number>;
+  /** Regieren in Baden-Württemberg, nur Fragen mit b */
+  kasse?: number; volk?: { ja?: number; beteiligung?: number; quorum?: number; termin?: 'ansetzen' | 'absagen' };
+  haushalt?: Record<string, number>; subvention?: { id: string; hebel: string; um?: number }[]; steuer?: { id: string; stufe: number }[];
 }
 export interface Antwort {
   id: string; text: string; folge: string; rueckblick?: string; handlung?: string; fuer?: string[]; echt?: true;
   klang?: 'laut' | 'kompromiss' | 'ruhig'; presse?: Presse; braucht?: { merkmal: string; sonst: string }; spart?: number;
   wirkung?: Wirkung; merkt?: string[]; weiter?: Runde; warum?: string; quelle?: string;
   spaeter?: { wert: string; gebiet?: string; staerke: number; nach_jahren: number; form: string; jahre?: number }[];
+  // Nur im Spieljahr 2011, siehe docs/format.md
+  zusage?: { an: string; faellig: string; text: string }; haelt?: string[]; schritt?: string;
 }
 export interface Runde { satz: string; zwischenruf?: string; antworten: Antwort[] }
 export interface Frage extends Runde {

@@ -1,9 +1,21 @@
+import { inhalte, inhalteJahr } from '../inhalte';
+import { pruefeJahrStand } from '../regeln/jahr';
+import type { JahrProtokoll } from '../regeln/jahr-typen';
 import { spiele, TAGE } from '../regeln/spiel';
 import type { Inhalte, Protokoll } from '../regeln/typen';
 
 /** Was am Handy gelesen und weggeräumt ist, gehört zum Spielstand, ändert aber nichts am Spiel und steht deshalb nicht im Protokoll. */
 export interface Handystand { gelesen: string[]; weg: string[] }
-export interface Stand extends Partial<Handystand> { platz: string; zeit: number; tag: string; protokoll: Protokoll }
+export interface Stand extends Partial<Handystand> { platz: string; zeit: number; tag: string; protokoll: Protokoll | JahrProtokoll }
+/** Beide Spiele sichern von selbst auf eigene Plätze, keins überschreibt das andere */
+export const VON_SELBST = { testmonat: 'auto', jahr: 'jahr-auto' } as const;
+export const istJahrProtokoll = (p: Protokoll | JahrProtokoll) => String(p?.fassung).startsWith('jahr');
+/** Die Fassung sagt, zu welchem Spiel ein Stand gehört. Wirft, wenn er sich nicht nachspielen lässt */
+export function liesStand(text: string): Protokoll | JahrProtokoll {
+  let f: { fassung?: string } | null = null;
+  if (text.length <= 1_000_000) try { f = JSON.parse(text) as { fassung?: string } | null; } catch { /* sagt pruefe() */ }
+  return f && istJahrProtokoll(f as Protokoll) ? pruefeJahrStand(text, inhalteJahr) : pruefe(text, inhalte);
+}
 export const PLAETZE = ['1', '2', '3', '4', '5'];
 
 const oeffne = () =>

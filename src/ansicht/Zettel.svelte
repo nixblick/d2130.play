@@ -7,6 +7,7 @@
   import { hinweis } from './hinweis';
   import { papier } from './ton';
   const z = $derived(lager.z!);
+  const anderswo = $derived(z.phase === 'planen' && lager.zeigt('gebiete') ? lager.gebiete.filter((g) => g.zahl && g.id !== lager.gebiet) : []);
   let zieht = $state<{ t: Thema; x: number; y: number; weit: boolean } | null>(null);
 
   function runter(e: PointerEvent, t: Thema) {
@@ -44,12 +45,14 @@
   <div class="arten">{#each FARBEN as f (f)}<span style:--c="var(--{f})"><i><Zeichen art={f} /></i>{FARBE_NAME[f]}</span>{/each}</div>
   {#each lager.themen as t, i (t.id)}
     <button
-      class={['z', { drin: lager.plan.includes(t.id), zu: !!terminGrund(t, lager.presse), frist: t.frist }]}
+      data-frage={t.id} class={['z', { drin: lager.plan.includes(t.id), zu: !!terminGrund(t, lager.presse), frist: t.frist }]}
       style:--c="var(--{t.farbe})" style:--r="{[-0.5, 0.4, -0.2, 0.6, -0.4, 0.3][i % 6]}deg" disabled={z.phase !== 'planen'}
       onpointerdown={(e) => runter(e, t)} onpointermove={bewegt} onpointerup={hoch} onpointercancel={() => (zieht = null)}
       onclick={() => !geradeGezogen && lege(t.id)}
     ><i class="zeichen"><Zeichen art={t.farbe} /></i><b>{lager.text(t.titel)}</b><em>{t.std} Std</em><small>{t.ort}, <span class={{ eilig: t.frist }}>{hinweis(t)}</span></small></button>
-  {:else}<p class="leer">Hier wartet heute nichts auf dich.</p>{/each}
+  {:else}<p class="leer">{anderswo.length ? `Hier wartet heute nichts auf dich. Anderswo schon:` : 'Hier wartet heute nichts auf dich.'}</p>
+    {#each anderswo as g (g.id)}<button class="hin" onclick={() => lager.springe(g.id === 'bund' ? 'tisch' : g.id)}>{g.zahl === 1 ? 'Eine Frage' : `${g.zahl} Fragen`}: {g.name}</button>{/each}
+  {/each}
 </div>
 {#if zieht?.weit}<div class="z geist" style:--c="var(--{zieht.t.farbe})" style:left="{zieht.x}px" style:top="{zieht.y}px"><i class="zeichen"><Zeichen art={zieht.t.farbe} /></i><b>{lager.text(zieht.t.titel)}</b><em>{zieht.t.std} Std</em></div>{/if}
 
@@ -68,7 +71,8 @@
   .z small { grid-column: 1/3; font-size: 0.83rem; color: var(--leise); line-height: 1.2; }
   .eilig { color: var(--rot); font-weight: 700; }
   .zu { opacity: 0.6; }
-  .leer { color: #fff; text-shadow: 0 1px 4px #000; }
+  .leer { color: #fff; text-shadow: 0 1px 4px #000; margin-bottom: 0.4rem; }
+  .hin { display: block; width: 100%; background: var(--papier); font-weight: 600; padding: 0.4rem 0.6rem; margin-bottom: 0.3rem; border-radius: 2px; box-shadow: 1px 3px 5px #0005; text-align: left; }
   .gebiete { display: grid; gap: 0.2rem; margin-bottom: 0.5rem; }
   .gebiete button { display: flex; justify-content: space-between; background: var(--papier); padding: 0.22rem 0.6rem; font-weight: 600; font-size: 0.95rem; border-radius: 2px; box-shadow: 0 1px 3px #0005; }
   .gebiete button:hover { background: var(--holz); }
