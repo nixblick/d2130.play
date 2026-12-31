@@ -254,6 +254,8 @@ export interface Jahr {
   /** Das Spiel begann erst nach der Wahl in diesem Land, mit dem echten Ergebnis */
   direkt: LandId | null;
   denkpause: boolean;
+  /** Stand der Regeln, mit dem das Spiel begann, siehe REGELN in jahr.ts. 0: vor dem 31.12.2026 */
+  regeln: number;
   geld: GeldStand;
   /** der Scherz mit der Kaffeekasse. muenzen in Tausendsteln */
   /** dein Draht zu den Parteien, 0 bis 5 */
@@ -308,6 +310,6 @@ export type JahrAktion =
   | { a: 'gib'; topf: TopfId; ziel: string; betrag: number; kampagne?: { posten: string; um: 1 | -1 } };
 
 /** Der Spielstand des Jahres. Eine Partei steht nie darin. */
-export interface JahrProtokoll { fassung: string; fragen?: string; rolle: JahrRolle; tempo: Tempo; /** Beginn gleich nach der Wahl in diesem Land, mit dem echten Ergebnis */ start?: LandId; /** Hält nach einer verlorenen Vertrauensfrage an, damit man die Neuwahl noch abwenden kann. Stände vor dem 30.12.2026 haben das nicht und springen weiter wie damals */ denkpause?: boolean; aktionen: JahrAktion[] }
+export interface JahrProtokoll { fassung: string; fragen?: string; rolle: JahrRolle; tempo: Tempo; /** Beginn gleich nach der Wahl in diesem Land, mit dem echten Ergebnis */ start?: LandId; /** Hält nach einer verlorenen Vertrauensfrage an, damit man die Neuwahl noch abwenden kann. Stände vor dem 30.12.2026 haben das nicht und springen weiter wie damals */ denkpause?: boolean; /** Stand der Regeln beim Beginn. Fehlt in Ständen vor dem 31.12.2026: Sie laufen weiter wie damals, auch mit den Fehlern von damals */ regeln?: number; aktionen: JahrAktion[] }
 export type AusgangId = 'schwarz_gelb' | 'schwarz_rot' | 'schwarz_gruen' | 'minderheit' | 'rot_gruen_gelb' | 'neuwahl' | 'wahlkampf' | 'vorlaeufig' | 'opposition';
 export type { Gebiet };

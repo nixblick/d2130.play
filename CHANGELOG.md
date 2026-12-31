@@ -1,6 +1,14 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- **Nach der Prüfung der Fassungen 11 und 12 durch Antigravity** (`docs/AUSTAUSCH-fassung-9-12.md`), sechs Fehler behoben:
+  - Eine neue Koalition nimmt die schon gestellte Vertrauensfrage vom Tisch. Bisher stimmte der Bundestag in der Nacht darauf ungefragt über die neue Regierung ab, und Schwarz-Grün verlor sofort
+  - Ein Spieltag, an dem nur Alltagsfragen offen sind, wird nicht mehr stumm übersprungen
+  - Das Schlussbild rechnet das Tempo mit: „deutlich besser“ ist jetzt auch im normalen und ausführlichen Tempo erreichbar. Ohne eine einzige Entscheidung gibt es kein „deutlich besser“ mehr
+  - Den Draht zum bisherigen Koalitionspartner hat am Anfang nur, wer mit ihm regiert. Die Opposition muss sich erst treffen
+  - Kostet ein Gespräch im Land den letzten Rückhalt, gibt es den Krach am selben Morgen
+  - Kein Gespräch wird mehr nach seinem letzten Tag angesetzt, zwei Leute ohne Partei dürfen sich im selben Sprung melden, und die Denkpause nach einer verlorenen Vertrauensfrage fällt nicht mehr auf einen stillen Tag
+- Angefangene Spiele laufen weiter wie bisher, auch mit den Fehlern von damals: Die Korrekturen gelten für neue Spiele (`regeln` im Spielstand). Zwölf Stände aus Fassung 12 sind als Test dabei
 - **Der ganz normale Mensch spielt das ganze Jahr**, 18 Tage statt 6, mit Gesprächen in den Wochen dazwischen. Zwei Fragen am Tag kommen von nebenan, eine aus Berlin. 13 neue Gespräche: Glatteis, Hundekuchen, ein Hase, der beißt
 - **Jede Antwort hat jetzt einen Haken.** 580 ältere Antworten bekamen einen echten Nachteil. Wer blind klickt, landet meist bei „anders, aber nicht besser“ oder „schlechter“, wer nachdenkt, bei „deutlich besser“. In der einfachen Ansicht steht nach der Antwort, wo der Haken ist
 - **20 neue Alltagsfragen** aus Baden-Württemberg und Sachsen-Anhalt, von Januar bis Dezember, auch für Leute mit Amt

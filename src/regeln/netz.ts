@@ -2,6 +2,7 @@ import { HILFT_AB } from './jahr-daten';
 import { bewege, erfuelle, hatMehrheit, hebe, melde, offeneWuensche, pruefeKrise, regiere, standVon, stimme, verprellt, type JZ } from './jahr-kern';
 import type { Hintergespraech, HinterKreis, HinterWirkung, JahrRegister, Koalition, PartnerId } from './jahr-typen';
 import { mehrheit, partnerIn, sitzeVon, tagPlus } from './jahr-wahl';
+import { pruefeLand } from './land';
 import { gemischt, grenze, istStill } from './spiel';
 import type { Inhalte, Partei } from './typen';
 import { kappe } from './wahl';
@@ -19,20 +20,22 @@ const zahl = (tage: number) => (tage < 5 ? 0 : tage < 14 ? 1 : tage < 35 ? 2 : 3
 function passt(z: JZ, g: Hintergespraech, von: string, bis: string) {
   const j = z.jahr, w = g.wenn ?? {}, k = j.weichen.koalition2011!;
   if ((g.seit ?? 0) > (z.stand ?? 0) || j.gehoert.includes(g.id) || !g.fuer.includes(kreis(z)) || (g.von ?? '') > bis || (g.bis ?? '9999') < von) return false;
+  // Angesetzt wird zwischen den beiden Tagen, nie an einem von ihnen: Wer erst am Ende beginnt oder schon am Anfang endet, passt nicht hinein
+  if (j.regeln >= 1 && ((g.von ?? '') >= bis || (g.bis ?? '9999') <= von)) return false;
   if (w.lage) {
     const lage = j.wahltag ? 'wahlkampf' : ['minderheit', 'geschaeftsfuehrend'].includes(k) ? 'minderheit' : j.weichen.krise2011 !== 'ruhe' ? 'krach' : j.wahl || k !== 'schwarz_gelb' ? 'neu' : 'ruhe';
     if (!w.lage.includes(lage)) return false;
   }
   return !(w.regiert && !j.regiert.includes(w.regiert)) && !(w.draussen && j.regiert.includes(w.draussen)) && !(w.gestrichen && !j.vorhaben.some((v) => v.id === w.gestrichen && v.von === 'du' && v.hebel === 'kuerzen')) && !(w.draht && (j.netz[w.draht] ?? 0) < NETZ.redet);
 }
-/** Wer meldet sich zwischen `von` und `bis`? Erst, was mit deiner Lage zu tun hat, dann was zur Zeit passt. Keine Partei zweimal */
+/** Wer meldet sich zwischen `von` und `bis`? Erst, was mit deiner Lage zu tun hat, dann was zur Zeit passt. Keine Partei zweimal, Leute ohne Partei schon */
 export function ladeGespraeche(z: JZ, inhalte: Inhalte, von: string, bis: string) {
   const j = z.jahr, n = istStill(bis) || z.phase === 'ende' ? 0 : zahl((Date.parse(bis) - Date.parse(von)) / 864e5);
   j.hinter = [];
   if (!n) return;
   const rang = (g: Hintergespraech) => (g.wenn?.gestrichen ? 0 : g.wenn?.lage || g.wenn?.draht ? 1 : g.bis ? 2 : 3);
   const alle = gemischt(von + z.rolle, (inhalte.hinter ?? []).filter((g) => passt(z, g, von, bis))).sort((a, b) => rang(a) - rang(b)), wahl: Hintergespraech[] = [];
-  for (const g of alle) if (wahl.length < n && !wahl.some((x) => x.partei === g.partei)) wahl.push(g);
+  for (const g of alle) if (wahl.length < n && !wahl.some((x) => x.partei === g.partei && (g.partei !== null || j.regeln < 1))) wahl.push(g);
   const still = (tag: string) => istStill(tag) || inhalte.stilletage.some((s) => s.von <= tag && tag <= s.bis), tage = (Date.parse(bis) - Date.parse(von)) / 864e5;
   wahl.sort((a, b) => (a.von ?? '').localeCompare(b.von ?? ''));
   for (const [i, g] of wahl.entries()) {
@@ -64,6 +67,8 @@ export function sprich(z: JZ, inhalte: Inhalte, reg: JahrRegister, id: string, w
   z.jahr.gehoert.push(id);
   wirkeHinter(z, reg, a.w);
   pruefeKrise(z, reg);
+  // Auch im Land gilt der neue Rückhalt sofort, nicht erst am nächsten Morgen
+  if (z.jahr.regeln >= 1) pruefeLand(z);
   return null;
 }
 /** Ein Kaffee ohne Protokoll. Er bringt Draht, kostet Akku, und in der Koalition merkt man es */

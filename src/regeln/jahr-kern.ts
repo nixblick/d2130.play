@@ -337,6 +337,8 @@ export function regiere(z: JZ, k: Koalition, stand: number) {
   j.ausschuss = null;
   j.verhandlungSeit = null;
   j.misstrauen = null;
+  // Die Vertrauensfrage galt der alten Regierung. Sonst stimmt der Bundestag nachts ungefragt über die neue ab
+  if (j.regeln >= 1) j.vertrauen = null;
   // Was ein Partner gestrichen hat, der nicht mehr dabei ist, liegt wieder auf dem Tisch
   for (const v of j.vorhaben) if (v.stand === 'gestrichen' && v.durch && v.durch !== 'laender' && !j.regiert.includes(v.durch) && !j.vorhaben.some((x) => x !== v && x.id === v.id && zaehlt(x)) && !stecktSchon(j, v.id)) {
     v.stand = 'vorhaben';

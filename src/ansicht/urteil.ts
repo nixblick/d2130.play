@@ -1,4 +1,4 @@
-import { LEVEL, LEVEL_START } from '../regeln/spiel';
+import { KRAFT, LEVEL, LEVEL_START } from '../regeln/spiel';
 import type { Zustand } from '../regeln/typen';
 
 export type Urteil = 'gleich' | 'schlechter' | 'anders' | 'etwas' | 'deutlich';
@@ -8,10 +8,13 @@ export type Urteil = 'gleich' | 'schlechter' | 'anders' | 'etwas' | 'deutlich';
  */
 export const MASS = { neu: { kaum: 3, deutlich: 5 }, alt: { kaum: 0, deutlich: 8 } };
 /** Der eine Satz am Ende des einfachen Spiels. Er rechnet nichts Neues, er fasst nur die sechs Balken zusammen */
-export function urteil(z: Pick<Zustand, 'level' | 'folgen' | 'stand'>): Urteil {
+export function urteil(z: Pick<Zustand, 'level' | 'folgen' | 'stand' | 'tempo'>): Urteil {
   const d = LEVEL.map((k) => z.level[k] - LEVEL_START[k]), summe = d.reduce((a, b) => a + b, 0), m = MASS[z.stand ? 'neu' : 'alt'];
+  // Der neue Maßstab ist am zügigen Tempo geeicht. In den anderen wirkt jede Antwort schwächer (KRAFT), also liegt auch die Latte tiefer.
+  // Ganz ohne Entscheidung zählt eine: Sonst wäre jedes Plus aus Geld oder Gesprächen schon „deutlich“
+  const je = (z.stand ? KRAFT[z.tempo] / KRAFT.zuegig : 1) * Math.max(1, z.folgen.length);
   if (d.every((x) => !x)) return 'gleich';
   if (summe < 0) return 'schlechter';
-  if (!summe || summe < m.kaum * z.folgen.length) return 'anders';
-  return summe >= m.deutlich * z.folgen.length ? 'deutlich' : 'etwas';
+  if (!summe || summe < m.kaum * je) return 'anders';
+  return summe >= m.deutlich * je ? 'deutlich' : 'etwas';
 }

@@ -12,7 +12,7 @@ import { landAnfang, landbild, landMonat, nimmAmt, pruefeLand, stelleLandweichen
 import { bitcoinMonat, tauscheBitcoin } from './bitcoin';
 import { fliegtAuf, geldAnfang, geldbild, geldRolle, gib, gibGrund, oeffneToepfe, verteile, verteileGrund, zahltag } from './toepfe';
 import { imSpiel, mehrheit, neuwahl, sitzeVon, sonntagsfrage, tagPlus, wahltagNach } from './jahr-wahl';
-import { ablaufend, anfang, bleibtLiegen, gesperrt, gesperrtAlsNachricht, grenze, istLandfrage, istStill, naechsterTag, rundeGanz, sichtbar, lohnt, thema, tue, TAGE, TON_START, WAHL_BW, WAHL_ST, wirklich, wochenstand } from './spiel';
+import { ablaufend, anfang, bleibtLiegen, gesperrt, gesperrtAlsNachricht, grenze, istLandfrage, istStill, naechsterTag, rundeGanz, sichtbar, lohnt, tagesThemen, thema, tue, TAGE, TON_START, WAHL_BW, WAHL_ST, wirklich, wochenstand } from './spiel';
 import type { Antwort, Inhalte, Partei, Rolle, Tempo, Zustand } from './typen';
 import { kappe, keinDelta, waehleBw, waehleSt } from './wahl';
 
@@ -29,18 +29,24 @@ const regVon = (inhalte: Inhalte): JahrRegister => {
 
 /** Die Spieltage in diesem Tempo, ohne Krisentage. */
 export const jahrTage = (inhalte: Inhalte, tempo: Tempo) => regVon(inhalte).spieljahr.tage.filter((t) => t.tempo.includes(tempo)).map((t) => t.tag);
-export const neuesJahr = (rolle: JahrRolle, tempo: Tempo, inhalte: Inhalte, start?: LandId): JahrProtokoll => ({ fassung: inhalte.fassung, fragen: inhalte.fragenVersion, rolle, tempo, ...(start && { start }), denkpause: true, aktionen: [] });
+/**
+ * Stand der Regeln für neue Spiele. Wer einen Fehler behebt, der den Verlauf ändert, zählt hier hoch und fragt an der Stelle `j.regeln >= n`:
+ * Ein Spielstand ist ein Protokoll und muss sich auf den Punkt genau nachspielen lassen, also auch mit dem Fehler von damals.
+ * 1 (31.12.2026): Befunde K1 bis K8 aus docs/AUSTAUSCH-fassung-9-12.md
+ */
+export const REGELN = 1;
+export const neuesJahr = (rolle: JahrRolle, tempo: Tempo, inhalte: Inhalte, start?: LandId): JahrProtokoll => ({ fassung: inhalte.fassung, fragen: inhalte.fragenVersion, rolle, tempo, ...(start && { start }), denkpause: true, regeln: REGELN, aktionen: [] });
 
 export function anfangJahr(p: JahrProtokoll, inhalte: Inhalte): JZ {
   if (!JAHR_ROLLEN.includes(p.rolle) || !Object.hasOwn(TAGE, p.tempo)) throw new Error('Diese Rolle oder dieses Tempo gibt es nicht');
-  const bund = BUND[p.rolle] ?? null, reg = regVon(inhalte), tag = jahrTage(inhalte, p.tempo)[0]!;
+  const bund = BUND[p.rolle] ?? null, reg = regVon(inhalte), tag = jahrTage(inhalte, p.tempo)[0]!, regeln = Number.isInteger(p.regeln) ? p.regeln! : 0;
   const z = anfang({ ...p, rolle: bund ? 'mensch' : (p.rolle as Rolle), aktionen: [] }, inhalte);
   const null0 = Object.fromEntries(reg.partner.map((x) => [x.id, 0])) as Record<PartnerId, number>;
   const jahr: Jahr = {
     bund, platzSeit: null, krisentage: [], vorhaben: [], einfluss: null0, basis: {}, regiert: ['schwarz', 'schwarz_sued', 'gelb'], gruppen: {}, stufen: {}, protest: {}, spaeter: [], laender: {}, druck: {}, abweichler: 0,
     weichen: { koalition2011: 'schwarz_gelb', krise2011: 'ruhe', vertrauen2011: 'nicht_gestellt', neuwahl2011: 'keine' },
     bundDelta: keinDelta(), zusagen: [], gesperrtBis: {}, krach: {}, ausschuss: null, ausschussBestellt: false, erfuellt: {}, gefallen: {}, verbraucht: {}, angebotTag: null, verhandlungSeit: null, vertrauen: null, misstrauen: null, wahltag: null, ausloeser: null, wahl: null,
-    anrufe: [], drohungen: [], klagen: [], abstimmungen: [], haushalt: 'offen', land: landAnfang(), volk: volkAnfang(reg), direkt: null, geld: geldAnfang(), bitcoin: null, netz: { gelb: 2 }, hinter: [], gehoert: [], treffenTag: null, vorlagen: { tag: '', n: 0 }, druckTag: null, zwischenbild: false, denkpause: p.denkpause === true, sprung: null, meldungen: [], chronik: [], letzte: null,
+    anrufe: [], drohungen: [], klagen: [], abstimmungen: [], haushalt: 'offen', land: landAnfang(), volk: volkAnfang(reg), direkt: null, geld: geldAnfang(), bitcoin: null, netz: regeln >= 1 && bund !== 'regierung' ? {} : { gelb: 2 }, hinter: [], gehoert: [], treffenTag: null, vorlagen: { tag: '', n: 0 }, druckTag: null, zwischenbild: false, denkpause: p.denkpause === true, regeln, sprung: null, meldungen: [], chronik: [], letzte: null,
   };
   const da: JZ = { ...z, tag, ereignisse: [], woche: { ...z.woche, ab: tag, ereignisse: [] }, jahr };
   oeffneToepfe(da, reg, true);
@@ -78,12 +84,20 @@ export const istJahr = (z: Zustand): z is JZ => !!z.jahr;
 
 // ---------- Kalender ----------
 /** Der Morgen nach der Vertrauensfrage: Geht sie verloren, kann man da noch etwas tun */
-const danach = ({ jahr: { denkpause, vertrauen } }: JZ) => (denkpause && vertrauen ? [tagPlus(vertrauen.tag, 1)] : []);
+function danach({ jahr: { denkpause, vertrauen, regeln } }: JZ) {
+  if (!denkpause || !vertrauen) return [];
+  let tag = tagPlus(vertrauen.tag, 1);
+  // An einem stillen Tag verhandelt niemand, die Pause rückt auf den nächsten
+  while (regeln >= 1 && (istStill(tag) || tag === WAHL_BW)) tag = tagPlus(tag, 1);
+  return [tag];
+}
 /** Alle Tage nach heute, an denen gespielt werden könnte: aus dem Register oder ein Krisentag, zuletzt Silvester. */
 const kommendeTage = (z: JZ, inhalte: Inhalte) => [...[...new Set([...jahrTage(inhalte, z.tempo), ...z.jahr.krisentage, ...danach(z)])].filter((d) => d > z.tag && d < TAG.silvester && d !== WAHL_BW).sort(), TAG.silvester];
 /** Voraussichtlich der nächste Spieltag, für die Fristen auf den Zetteln. Welcher es wirklich wird, entscheidet weiterBis(). */
 /** Ist an diesem Tag etwas offen? Auch die Frage, ob eine neue Mehrheit die Neuwahl noch abwendet, hält das Spiel an */
-const offen = (z: JZ, inhalte: Inhalte) => lohnt(z, inhalte) || (z.jahr.denkpause && !!abwendbarBis(z) && wege({ ...z, phase: 'planen' }, regVon(inhalte)).length > 0);
+const offen = (z: JZ, inhalte: Inhalte) => lohnt(z, inhalte) || nurAlltag(z, inhalte) || (z.jahr.denkpause && !!abwendbarBis(z) && wege({ ...z, phase: 'planen' }, regVon(inhalte)).length > 0);
+/** Die Alltagsfragen seit Fassung 12 reichen für einen Spieltag aus dem Register. Vorher fiel so ein Tag stumm weg */
+const nurAlltag = (z: JZ, inhalte: Inhalte) => z.jahr.regeln >= 1 && jahrTage(inhalte, z.tempo).includes(z.tag) && tagesThemen(z, inhalte).some((t) => t.alltag);
 export const naechsterSpieltag = (z: JZ, inhalte: Inhalte) => kommendeTage(z, inhalte).find((d) => d === TAG.silvester || offen({ ...z, tag: d }, inhalte))!;
 /**
  * Geht zum nächsten Tag, an dem für dich etwas offen ist. Einen leeren Tag gibt es nicht, was an ihm geschah, läuft im Sprung.
