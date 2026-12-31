@@ -33,8 +33,9 @@ export const jahrTage = (inhalte: Inhalte, tempo: Tempo) => regVon(inhalte).spie
  * Stand der Regeln für neue Spiele. Wer einen Fehler behebt, der den Verlauf ändert, zählt hier hoch und fragt an der Stelle `j.regeln >= n`:
  * Ein Spielstand ist ein Protokoll und muss sich auf den Punkt genau nachspielen lassen, also auch mit dem Fehler von damals.
  * 1 (31.12.2026): Befunde K1 bis K8 aus docs/AUSTAUSCH-fassung-9-12.md
+ * 2 (31.12.2026): Die beiden Punkte, die beim Auftraggeber lagen: Rückhalt-Gespräche im Land nur für die Regierung (K5), {gelb} als Helfer von Schwarz-Grün (K8)
  */
-export const REGELN = 1;
+export const REGELN = 2;
 export const neuesJahr = (rolle: JahrRolle, tempo: Tempo, inhalte: Inhalte, start?: LandId): JahrProtokoll => ({ fassung: inhalte.fassung, fragen: inhalte.fragenVersion, rolle, tempo, ...(start && { start }), denkpause: true, regeln: REGELN, aktionen: [] });
 
 export function anfangJahr(p: JahrProtokoll, inhalte: Inhalte): JZ {
@@ -152,7 +153,9 @@ export const anrufeHeute = (z: JZ, inhalte: Inhalte) => (z.phase !== 'planen' ||
 export function angebote(z: JZ, inhalte: Inhalte): { an: PartnerId; nr: number; text: string }[] {
   const reg = regVon(inhalte), j = z.jahr;
   if (z.phase !== 'planen' || !j.bund || hatMehrheit(j) || j.wahltag || j.angebotTag === z.tag) return [];
-  return reg.partner.filter((p) => !j.regiert.includes(p.id) && p.id !== 'schwarz_sued' && p.id !== 'gelb' && !verprellt(z, p.id)).flatMap((p) => {
+  // Der frühere Partner hilft nur einer neuen Koalition, der Stimmen fehlen. Wer nach dem Bruch allein regiert, bekommt ihn über ein neues Bündnis zurück
+  const gelb = j.regeln >= 2 && j.weichen.koalition2011 === 'schwarz_gruen';
+  return reg.partner.filter((p) => !j.regiert.includes(p.id) && p.id !== 'schwarz_sued' && (p.id !== 'gelb' || gelb) && !verprellt(z, p.id)).flatMap((p) => {
     const nr = naechsterWunsch(z, reg, p.id);
     return nr === null ? [] : [{ an: p.id, nr, text: p.will[nr]! }];
   });

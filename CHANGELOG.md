@@ -1,6 +1,10 @@
 # Änderungen
 
 ## 0.1.0 (in Arbeit)
+- **Zwei Regeln aus der Prüfung, die der Auftraggeber entschieden hat** (`docs/AUSTAUSCH-fassung-9-12.md`, K5 und K8):
+  - Sieben Gespräche im Land bewegen den Rückhalt der Koalition. Sie bekommt nur noch, wer im Land regiert. In Opposition und Beratung waren ihre Antworten umsonst
+  - Schwarz-Grün fehlen sechs Stimmen. Jetzt darf man auch dem früheren Partner einen Wunsch erfüllen, um sie zu bekommen, solange dort keine rote Linie überschritten ist
+  - Beides gilt für neue Spiele (`regeln: 2`). Zwölf Stände aus Fassung 13 sind als Test dabei, darunter Opposition und Beratung im Land und ein Schwarz-Grün ohne Mehrheit
 - **Nach der Prüfung der Fassungen 11 und 12 durch Antigravity** (`docs/AUSTAUSCH-fassung-9-12.md`), sechs Fehler behoben:
   - Eine neue Koalition nimmt die schon gestellte Vertrauensfrage vom Tisch. Bisher stimmte der Bundestag in der Nacht darauf ungefragt über die neue Regierung ab, und Schwarz-Grün verlor sofort
   - Ein Spieltag, an dem nur Alltagsfragen offen sind, wird nicht mehr stumm übersprungen

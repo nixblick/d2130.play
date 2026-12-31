@@ -22,6 +22,8 @@ function passt(z: JZ, g: Hintergespraech, von: string, bis: string) {
   if ((g.seit ?? 0) > (z.stand ?? 0) || j.gehoert.includes(g.id) || !g.fuer.includes(kreis(z)) || (g.von ?? '') > bis || (g.bis ?? '9999') < von) return false;
   // Angesetzt wird zwischen den beiden Tagen, nie an einem von ihnen: Wer erst am Ende beginnt oder schon am Anfang endet, passt nicht hinein
   if (j.regeln >= 1 && ((g.von ?? '') >= bis || (g.bis ?? '9999') <= von)) return false;
+  // Rückhalt hat nur, wer regiert. Für alle anderen wäre eine Antwort, die ihn kostet, umsonst
+  if (j.regeln >= 2 && z.amt !== 'regierung' && g.antworten.some((a) => a.w.rueckhalt)) return false;
   if (w.lage) {
     const lage = j.wahltag ? 'wahlkampf' : ['minderheit', 'geschaeftsfuehrend'].includes(k) ? 'minderheit' : j.weichen.krise2011 !== 'ruhe' ? 'krach' : j.wahl || k !== 'schwarz_gelb' ? 'neu' : 'ruhe';
     if (!w.lage.includes(lage)) return false;
